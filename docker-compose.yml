@@ -1,0 +1,14 @@
+services:
+  dino-arena:
+    build: .
+    pull_policy: build
+    container_name: dino-arena
+    restart: unless-stopped
+    environment:
+      - PORT=3020
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dino-arena.rule=Host(`dino.cengizhansenyurt.cloud`)
+      - traefik.http.routers.dino-arena.entrypoints=websecure
+      - traefik.http.routers.dino-arena.tls.certresolver=letsencrypt
+      - traefik.http.services.dino-arena.loadbalancer.server.port=3020

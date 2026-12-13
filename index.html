@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160d0a">
+<title>Dino Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a child's game, loud and fiery
+   IDEA a dinosaur fighting game with maps, difficulty and party play, like a handheld adventure game
+   PICTURE the arena: a 2D battle scene or a first-person 3D world with wild dinosaurs
+   COLOUR basalt black-brown ground, bone white ink, lava orange, fossil gold, jungle green
+   TYPE Lilita One + Nunito
+   LAYOUT top bar with bone score, tabs, option chips, arena full width, big buttons beneath; phone stacks the same */
+:root{color-scheme:dark;--bg:#160d0a;--panel:#26150f;--panel2:#341d14;--line:#4c2c1e;--ink:#fbeee0;--mute:#c9ad98;--lava:#ff6a1a;--lava2:#ffb02e;--gold:#ffd04a;--green:#5fbf3f;--red:#e8402a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+body{background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font:400 clamp(32px,5vw,48px)/1 "Lilita One",Impact,sans-serif;margin:0;color:var(--lava2);text-shadow:0 3px 0 #7a2a08}
+.pill{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:900;min-height:44px}
+.pill.party{background:var(--green);color:#0e2205;border-color:var(--green)}
+.score{position:relative;display:flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:6px 18px 6px 10px}
+.score svg{width:52px;height:26px}
+.score b{font:400 30px/1 "Lilita One",sans-serif;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.score small{display:block;font-size:13px;color:var(--mute);font-weight:800}
+.plus{position:absolute;right:14px;top:-16px;font:400 20px "Lilita One",sans-serif;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 2px 0 #6a1d00}
+.plus.go{animation:plusup 1s}
+@keyframes plusup{0%{opacity:1;transform:translateY(6px)}100%{opacity:0;transform:translateY(-18px)}}
+.tabs{display:flex;gap:8px;margin:16px 0 10px;flex-wrap:wrap}
+.tab{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 18px;font-weight:900;font-size:17px;min-height:48px}
+.tab[aria-selected=true]{background:var(--lava);border-color:var(--lava2);color:#2a0d00}
+.maps{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chip{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:900;min-height:44px}
+.chip[aria-pressed=true]{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.chip.real[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#0e2205}
+.arena{position:relative;border-radius:22px;overflow:hidden;border:3px solid var(--line);height:clamp(320px,48vw,480px);background:#2a0f0a;touch-action:none}
+.arena>svg.bgs,.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.arena canvas{display:none;cursor:grab}
+.m3d canvas{display:block}.m3d .bgs,.m3d .fighter{display:none}
+.mode{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(22,13,10,.8);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:900;color:var(--mute);z-index:2;white-space:nowrap}
+.hud{display:none}.exploring .hud{display:block}
+.exploring .hp,.exploring .mode{display:none}
+.tip{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(22,13,10,.82);border:2px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:900;font-size:14px;z-index:5;text-align:center;max-width:92%}
+.tip.warn{background:var(--red);border-color:#ff8a70;color:#fff}
+.pad{position:absolute;left:14px;bottom:14px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:6px;z-index:5}
+.pad button{background:rgba(22,13,10,.72);border:2px solid var(--line);border-radius:14px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad button:active{background:var(--lava);color:#2a0d00}
+.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+#near{position:absolute;right:14px;bottom:14px;z-index:5;max-width:52%}
+.hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(232,64,42,.85);opacity:0;z-index:4;transition:opacity .5s}
+.hurt.on{opacity:1;transition:none}
+.fighter{position:absolute;bottom:5%;width:44%;aspect-ratio:220/150;transition:transform .25s}
+.fighter svg{width:100%;height:100%;overflow:visible}
+.f-me{left:2%}.f-foe{right:2%}.f-ally{left:24%;bottom:22%;width:30%}
+.f-me.lunge,.f-ally.lunge{transform:translateX(14%)}.f-foe.lunge{transform:translateX(-14%)}
+.hit{animation:shake .35s}
+.ko{opacity:.25;transform:rotate(8deg) translateY(10%)!important;transition:all .6s}
+@keyframes shake{0%,100%{translate:0}25%{translate:-8px}50%{translate:8px}75%{translate:-4px}}
+.quake{animation:quake .9s}
+@keyframes quake{0%,100%{transform:none}10%{transform:translate(-12px,5px)}20%{transform:translate(12px,-6px)}30%{transform:translate(-10px,6px)}40%{transform:translate(9px,-4px)}55%{transform:translate(-6px,4px)}70%{transform:translate(4px,-2px)}85%{transform:translate(-2px,1px)}}
+.hp{position:absolute;top:12px;width:min(46%,300px);background:rgba(22,13,10,.86);border:2px solid var(--line);border-radius:14px;padding:8px 12px;z-index:2}
+.hp.me{left:12px}.hp.foe{right:12px}.hp.ally{left:12px;top:auto;bottom:12px;width:min(40%,240px);border-color:var(--green)}
+.hp .nm{font:400 19px/1.1 "Lilita One",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.hp .nm span{font:800 13px Nunito,sans-serif;color:var(--mute);white-space:nowrap}
+.bar{height:14px;background:#120806;border-radius:8px;margin-top:6px;overflow:hidden;border:1px solid #000}
+.bar i{display:block;height:100%;background:var(--green);transition:width .4s,background .4s}
+.bar i.low{background:var(--red)}
+.hp .num{font-size:13px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.tags{font-size:12px;font-weight:900;color:var(--gold)}
+.dmg{position:absolute;font:400 34px "Lilita One",sans-serif;color:var(--gold);text-shadow:0 3px 0 #6a1d00;pointer-events:none;animation:up .9s forwards;z-index:6;transform:translateX(-50%)}
+@keyframes up{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-60px}}
+.banner{position:absolute;left:4%;right:4%;top:36%;text-align:center;font:400 clamp(28px,6vw,64px)/1 "Lilita One",sans-serif;color:var(--gold);text-shadow:0 4px 0 #6a1d00,0 0 24px #ff6a1a;pointer-events:none;animation:pop 1.5s forwards;z-index:7}
+@keyframes pop{0%{opacity:0;scale:.4}15%{opacity:1;scale:1.12}25%{scale:1}80%{opacity:1}100%{opacity:0}}
+.spk{position:absolute;bottom:3%;width:46%;height:48%;pointer-events:none;z-index:3}
+.spk svg{width:100%;height:100%}
+.spk path{animation:rise .35s ease-out both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.rock{position:absolute;width:clamp(56px,10vw,110px);aspect-ratio:1;pointer-events:none;z-index:4;animation:fall .6s ease-in both}
+@keyframes fall{from{transform:translateY(-460px) rotate(0)}to{transform:translateY(0) rotate(220deg)}}
+.result{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,5,3,.55);z-index:8}
+.result>div{background:var(--panel);border:3px solid var(--lava2);border-radius:20px;padding:18px 26px;text-align:center;max-width:88%}
+.result h2{font:400 clamp(30px,5vw,44px)/1 "Lilita One",sans-serif;margin:0 0 6px;color:var(--gold)}
+.result p{margin:0 0 12px;font-size:18px}
+.result .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.log{margin:12px 0;font-size:18px;font-weight:800;min-height:28px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{border-radius:16px;padding:14px 10px;min-height:64px;font-weight:900;font-size:19px;box-shadow:0 5px 0 rgba(0,0,0,.45);transition:transform .1s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.btn small{display:block;font-size:13px;font-weight:700;opacity:.85}
+.b-atk{background:var(--lava);color:#2a0d00}
+.b-sp{background:var(--gold);color:#2a1a00}
+.b-def{background:var(--green);color:#0e2205}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
+.b-go{background:var(--lava);color:#2a0d00;padding:12px 22px;min-height:52px}
+.b-party{background:var(--green);color:#0e2205}
+.goal{margin-top:16px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+.goal svg{width:90px;height:62px;grid-row:span 2}
+.goal .bar i{background:linear-gradient(90deg,var(--lava),var(--gold))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;position:relative}
+.card.strong{border-color:var(--lava);background:linear-gradient(180deg,#3a1a0e,var(--panel) 55%)}
+.card.on{border-color:var(--green);box-shadow:0 0 0 3px rgba(95,191,63,.3)}
+.card .pic{background:radial-gradient(ellipse at 50% 85%,#4a2a1c,#1e110c 70%);border-radius:12px;aspect-ratio:220/150}
+.card .pic svg{width:100%;height:100%}
+.card h3{font:400 21px/1.1 "Lilita One",sans-serif;margin:2px 0 0}
+.card .fact{font-size:14px;color:var(--mute)}
+.card .sp{font-size:14px;background:#3d2312;border-radius:10px;padding:6px 10px}
+.card .sp b{color:var(--gold)}
+.badge{position:absolute;top:18px;left:18px;background:var(--lava);color:#2a0d00;font-weight:900;font-size:13px;border-radius:999px;padding:3px 10px}
+.stat{display:grid;grid-template-columns:4.2em 1fr 2.4em;gap:8px;align-items:center;font-size:14px}
+.stat .bar{height:9px;margin:0}
+.stat .bar i{background:var(--lava2)}
+.stat b{text-align:right;font-variant-numeric:tabular-nums}
+.price{display:flex;align-items:center;gap:6px;font:400 22px "Lilita One",sans-serif;color:var(--gold)}
+.price svg{width:36px;height:18px}
+.card .b-go{margin-top:auto;width:100%}
+.card .b-go:disabled{background:#4a3a32;color:#bba;box-shadow:none}
+.overlay{position:fixed;inset:0;background:rgba(14,7,4,.95);z-index:20;overflow:auto;padding:24px max(4vw,16px)}
+.overlay h2{font:400 clamp(30px,5vw,46px)/1.05 "Lilita One",sans-serif;color:var(--lava2);margin:6px 0 6px;text-align:center}
+.overlay p{text-align:center;color:var(--mute);margin:0 0 20px;font-size:18px}
+.overlay .grid{max-width:860px;margin:0 auto}
+.lobby{max-width:760px;margin:0 auto;text-align:center}
+.lobby .big{font:400 clamp(48px,10vw,96px)/1 "Lilita One",sans-serif;color:var(--lava2);text-shadow:0 5px 0 #7a2a08;margin:10px 0 0}
+.lobby .art{display:grid;grid-template-columns:1fr 1fr;max-width:600px;margin:6px auto 0}
+.lobby .art svg{width:100%;height:auto}
+.lobby .maps{justify-content:center;margin:0 0 12px}
+.lobby .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin:6px auto 0}
+.lobby .menu .btn{font-size:22px;min-height:68px}
+.lobby .lbl{margin:4px 0 6px;font-weight:900;color:var(--mute)}
+.b-3d{background:linear-gradient(90deg,#4fd1ff,#a46bff);color:#120a2a}
+.b-adm{background:var(--panel2);border:2px solid var(--line)}
+.box{max-width:460px;margin:30px auto;background:var(--panel);border:3px solid var(--line);border-radius:20px;padding:20px;text-align:center}
+.box.wide{max-width:600px}
+.box input{font:inherit;font-size:18px;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#120806;color:var(--ink);margin:6px 0 10px}
+.box .btn{width:100%;margin-top:8px}
+.box label{display:block;text-align:left;font-weight:900;color:var(--mute);margin-top:6px}
+.box .maps{justify-content:center}
+.msg{min-height:24px;font-weight:900;color:var(--gold)}
+.or{margin:14px 0 4px;color:var(--mute);font-weight:900}
+.note{font-size:14px!important;color:var(--mute);margin:14px 0 0!important;text-align:left!important}
+.code{font:400 clamp(40px,9vw,64px)/1 "Lilita One",sans-serif;color:var(--gold);letter-spacing:.12em;margin:6px 0 10px}
+.people{display:grid;gap:8px;margin:10px 0;text-align:left}
+.people div{background:#1e110c;border-radius:12px;padding:10px 14px;font-weight:900}
+.people .wait{color:var(--mute);font-weight:700}
+.foot{margin-top:28px;text-align:center}
+.foot button{background:transparent;color:var(--mute);text-decoration:underline;font-size:14px}
+@media(max-width:600px){.hp{width:47%;padding:6px 8px}.hp .nm{font-size:16px}.btn{font-size:16px;padding:10px 6px}.btn small{font-size:12px}.fighter{width:48%}.f-me{left:0}.f-foe{right:0}.f-ally{width:34%;left:18%}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}.tip{font-size:12px}.lobby .menu{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.hit,.dmg,.quake,.banner,.rock,.spk path,.plus.go{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="tl"><h1>Dino Arena</h1><button class="pill" id="toLobby">Lobi</button><button class="pill party" id="topParty">Parti</button></div>
+    <div class="score" title="Kemik puanın">
+      <svg viewBox="0 0 44 22" id="boneTop"></svg>
+      <div><b id="pts">0</b><small>kemik puanı</small></div>
+      <span class="plus" id="plus"></span>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" data-tab="battle" aria-selected="true">Savaş</button>
+    <button class="tab" data-tab="shop" aria-selected="false">Dinozor Dükkânı</button>
+    <button class="tab" data-tab="mine" aria-selected="false">Dinozorlarım</button>
+  </div>
+
+  <section id="v-battle">
+    <div class="maps" id="maps"></div>
+    <div class="maps" id="opts"></div>
+    <div class="arena" id="arena">
+      <svg class="bgs" id="bgs" viewBox="0 0 800 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+      <canvas id="c3d"></canvas>
+      <div class="hp me" id="hpMe"></div>
+      <div class="hp foe" id="hpFoe"></div>
+      <div class="hp ally" id="hpAlly" hidden></div>
+      <div class="fighter f-ally" id="fAlly" hidden></div>
+      <div class="fighter f-me" id="fMe"></div>
+      <div class="fighter f-foe" id="fFoe"></div>
+      <div class="mode" id="modeTag">2D</div>
+      <div class="hud">
+        <div class="tip" id="tip">Yürü: W A S D ya da oklar · Bak: fareyle sürükle</div>
+        <div class="pad" id="pad">
+          <button class="u" data-k="u" aria-label="İleri">▲</button>
+          <button class="l" data-k="l" aria-label="Sola dön">◀</button>
+          <button class="d" data-k="d" aria-label="Geri">▼</button>
+          <button class="r" data-k="r" aria-label="Sağa dön">▶</button>
+        </div>
+        <button class="btn b-go" id="near" hidden></button>
+      </div>
+      <div class="hurt" id="hurt"></div>
+      <div class="result" id="result" hidden></div>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="acts">
+      <button class="btn b-atk" id="aAtk">Saldır (A)<small>normal ısırık</small></button>
+      <button class="btn b-sp" id="aSp">Özel Güç (E)<small id="spInfo">hazır</small></button>
+      <button class="btn b-def" id="aDef">Savun (S)<small>az hasar al, iyileş</small></button>
+    </div>
+    <div class="goal" id="goal"></div>
+  </section>
+
+  <section id="v-shop" hidden>
+    <p style="margin:0 0 14px;color:var(--mute)">Savaş, kemik puanı topla, yeni dinozor al. 10.000 puan ve üstü dinozorlar süper güçlüdür.</p>
+    <div class="grid" id="shopGrid"></div>
+  </section>
+
+  <section id="v-mine" hidden>
+    <p style="margin:0 0 14px;color:var(--mute)">Savaşta kullanmak istediğin dinozoru seç.</p>
+    <div class="grid" id="mineGrid"></div>
+  </section>
+
+  <div class="foot"><button id="reset">Oyunu baştan başlat</button></div>
+</div>
+
+<div class="overlay" id="lobby">
+  <div class="lobby">
+    <div class="big">Dino Arena</div>
+    <div class="art" id="lobbyArt"></div>
+    <div class="lbl">Harita seç</div>
+    <div class="maps" id="lobbyMaps"></div>
+    <div class="lbl">Bot zorluğu</div>
+    <div class="maps" id="lobbyOpts"></div>
+    <div class="menu">
+      <button class="btn b-go" data-mode="2d">Oyna (2D)</button>
+      <button class="btn b-3d" data-mode="3d">3D Oyna</button>
+      <button class="btn b-party" id="openParty">Parti</button>
+      <button class="btn b-adm" id="openAdmin">Admin Paneli</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="start" hidden>
+  <h2>Başlangıç dinozorunu seç</h2>
+  <p>Hepsi küçük ve zayıf. Savaşıp puan kazan, sonra büyüklerini al!</p>
+  <div class="grid" id="startGrid"></div>
+</div>
+
+<div class="overlay" id="party" hidden>
+  <div class="box wide">
+    <h2>Parti</h2>
+    <div id="pMain">
+      <label for="nick">Takma adın</label>
+      <input id="nick" maxlength="12" placeholder="Mesela Ahmed" autocomplete="off">
+      <button class="btn b-party" id="pCreate">Parti kur</button>
+      <div class="or">ya da arkadaşının partisine katıl</div>
+      <input id="pCode" maxlength="8" placeholder="Parti kodu" autocomplete="off" style="text-transform:uppercase">
+      <button class="btn b-3d" id="pJoin">Partiye katıl</button>
+      <p class="msg" id="pMsg0"></p>
+      <p class="note">Arkadaşın da bu oyunun adresini kendi tabletinde ya da bilgisayarında açıp parti kodunu yazsın.</p>
+    </div>
+    <div id="pLobby" hidden>
+      <div style="color:var(--mute);font-weight:900">Parti kodu</div>
+      <div class="code" id="pCodeShow"></div>
+      <div class="people" id="pPeople"></div>
+      <div id="pOpts"></div>
+      <button class="btn b-go" id="pStart">Başlat</button>
+      <p class="msg" id="pMsg"></p>
+      <button class="btn b-adm" id="pLeave">Partiden çık</button>
+    </div>
+    <button class="btn b-adm" id="pClose">Kapat</button>
+  </div>
+</div>
+
+<div class="overlay" id="admin" hidden>
+  <div class="box">
+    <h2>Admin Paneli</h2>
+    <form id="adForm"><input type="password" id="adPw" placeholder="Şifreyi yaz" autocomplete="off"><button class="btn b-go">Giriş</button></form>
+    <div id="adIn" hidden>
+      <div id="adArt"></div>
+      <button class="btn b-go" id="unlock">Kıyamet Rex'i aç</button>
+    </div>
+    <p class="msg" id="adMsg"></p>
+    <button class="btn b-adm" id="adClose">Kapat</button>
+  </div>
+</div>
+
+<script>
+{
+const DINOS=[
+ {id:'compy',name:'Compsognathus',t:'th',hp:60,atk:8,price:0,len:'1 m',sz:.6,fact:'Tavuk kadar küçük, çok hızlı koşardı.',c:'#7a9a3a',d:'#4d6622',b:'#d9d29a',a:'#2e3d12',neck:.5,L:20,H:10,teeth:1,arms:3},
+ {id:'micro',name:'Microraptor',t:'th',hp:55,atk:10,price:0,len:'0,8 m',sz:.55,fact:'Dört kanatlıydı, ağaçlardan süzülürdü.',c:'#2c3e6b',d:'#1a2547',b:'#8fa3d6',a:'#4fd1ff',neck:.4,L:18,H:9,teeth:1,arms:3,wings:1},
+ {id:'galli',name:'Gallimimus',t:'th',hp:70,atk:7,price:0,len:'6 m',sz:.85,fact:'Devekuşu gibi uzun boyunlu ve gagalıydı.',c:'#c99a5b',d:'#8a6430',b:'#f0dcb3',a:'#6b4a1f',neck:1,L:16,H:8,teeth:0,arms:3},
+ {id:'raptor',name:'Velociraptor',t:'th',hp:80,atk:13,price:800,len:'2 m',sz:.7,fact:'Ayağında orak gibi büyük bir pençe vardı.',c:'#b5652e',d:'#7a3f17',b:'#ecc493',a:'#3d1f0b',neck:.45,L:26,H:10,teeth:1,arms:4,feath:1},
+ {id:'para',name:'Parasaurolophus',t:'th',hp:110,atk:10,price:1500,len:'9,5 m',sz:1,fact:'Kafasındaki boruyla trompet gibi ses çıkarırdı.',c:'#4f8f6e',d:'#2f5c45',b:'#cfe3b8',a:'#e0a030',neck:.5,L:28,H:12,teeth:0,arms:5,crest:1},
+ {id:'stego',name:'Stegosaurus',t:'st',hp:130,atk:14,price:2500,len:'9 m',sz:1,fact:'Kuyruğundaki 4 dikenle kendini korurdu.',c:'#6f8a3c',d:'#4a5e24',b:'#d4d39a',a:'#c0472b'},
+ {id:'anky',name:'Ankylosaurus',t:'an',hp:170,atk:13,price:4000,len:'7 m',sz:1,fact:'Zırhlı bir tank gibiydi, kuyruğu topuz gibiydi.',c:'#8a7448',d:'#5d4c2c',b:'#d8c79a',a:'#5a4628'},
+ {id:'trike',name:'Triceratops',t:'ce',hp:160,atk:18,price:6000,len:'9 m',sz:1,fact:'Üç boynuzu ve kocaman bir yakası vardı.',c:'#7d6a52',d:'#54452f',b:'#d9c8a6',a:'#c2532b'},
+ {id:'allo',name:'Allosaurus',t:'th',hp:150,atk:22,price:8000,len:'9,5 m',sz:1.05,fact:'Jura döneminin en korkulan avcısıydı.',c:'#9b7b4f',d:'#6a5130',b:'#e6d2a8',a:'#5a3a1a',neck:.35,L:34,H:15,teeth:1,arms:5,brow:1},
+ {id:'carno',name:'Carnotaurus',t:'th',hp:140,atk:24,price:9000,len:'8 m',sz:1,fact:'Boğa gibi iki boynuzu, minicik kolları vardı.',c:'#a33b2b',d:'#6e2219',b:'#e8b49a',a:'#3d120c',neck:.35,L:28,H:15,teeth:1,arms:2,bull:1},
+ {id:'rex',name:'Tyrannosaurus rex',t:'th',hp:220,atk:30,price:10000,len:'12 m',sz:1.2,fact:'Isırığı bir arabayı ezebilecek kadar güçlüydü.',c:'#5d6b3a',d:'#3c4724',b:'#d6cf9c',a:'#2a3214',neck:.3,L:42,H:19,teeth:1,arms:2},
+ {id:'giga',name:'Giganotosaurus',t:'th',hp:240,atk:34,price:10000,len:'12,5 m',sz:1.25,fact:'T-Rex kadar büyük, belki daha da uzundu.',c:'#6b5a6e',d:'#463a49',b:'#ddd0d6',a:'#2c2230',neck:.35,L:44,H:17,teeth:1,arms:3},
+ {id:'spino',name:'Spinosaurus',t:'th',hp:260,atk:36,price:17000,len:'14 m',sz:1.25,fact:'Sırtında yelken vardı, suda balık avlardı.',c:'#3f6f7a',d:'#284a52',b:'#cfe0d8',a:'#d9773a',neck:.4,L:46,H:11,teeth:1,arms:5,sail:1},
+ {id:'brachio',name:'Brachiosaurus',t:'sa',hp:320,atk:26,price:18000,len:'22 m',sz:.8,fact:'Zürafa gibi uzun boyunlu bir devdi.',c:'#7a8f9e',d:'#506270',b:'#d8e0e4',a:'#3e4c58',hx:190,hy:16},
+ {id:'bronto',name:'Brontosaurus',t:'sa',hp:420,atk:42,price:50000,len:'22 m',sz:.9,fact:'Adı "gök gürültüsü kertenkelesi" demek. Yürürken yer sallanırdı.',c:'#8a6f5a',d:'#5c4636',b:'#e2d2c0',a:'#4a3628',hx:200,hy:52},
+ {id:'kiyamet',name:'Kıyamet Rex',t:'th',hp:540,atk:54,price:0,secret:1,len:'20 m',sz:1.45,fact:'Gizli canavar! Lavdan doğdu, sırtı yanan dikenlerle dolu.',c:'#2a1d1d',d:'#170e0e',b:'#4a2a22',a:'#ff5a12',neck:.35,L:44,H:19,teeth:1,arms:5,bull:1,spk:1,glow:1}
+];
+const MAPS={
+ volkan:{n:'Volkan Adası',sky:0x1a0806,fog:0x2a0c06,ground:0x2a160f,ht:0xffd0a0,hb:0x2a0a05,hi:.75,si:.85},
+ orman:{n:'Orman Vadisi',sky:0x8cc8dc,fog:0xa8d8c0,ground:0x2f6a28,ht:0xe8ffe0,hb:0x2a4020,hi:.85,si:1.0},
+ kanyon:{n:'Çöl Kanyonu',sky:0xf0a868,fog:0xeab07a,ground:0xd08a4a,ht:0xfff0d0,hb:0x6a3a20,hi:.85,si:1.1}
+};
+const DIFF={kolay:{n:'Kolay',m:.7,sp:.15,df:.2,rw:.7},normal:{n:'Normal',m:1,sp:.3,df:.12,rw:1},zor:{n:'Zor',m:1.3,sp:.45,df:.1,rw:1.4},cokzor:{n:'Çok Zor',m:1.6,sp:.6,df:.08,rw:1.8}};
+const by=Object.fromEntries(DINOS.map(d=>[d.id,d]));
+const fmt=n=>n.toLocaleString('tr-TR');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const BONE='<g fill="#f3e6cc" stroke="#7a5a3a" stroke-width="1.2"><circle cx="7" cy="6.5" r="5"/><circle cx="7" cy="15.5" r="5"/><circle cx="37" cy="6.5" r="5"/><circle cx="37" cy="15.5" r="5"/><rect x="7" y="6.5" width="30" height="9" rx="2"/></g><rect x="8" y="9" width="28" height="4" rx="2" fill="#f3e6cc"/>';
+const boneSvg=`<svg viewBox="0 0 44 22" aria-hidden="true">${BONE}</svg>`;
+$('boneTop').innerHTML=BONE;
+let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+const isCarn=d=>d.t==='th'&&d.id!=='galli'&&d.id!=='para';
+
+/* ---------- 2D backgrounds ---------- */
+function bg2D(id){
+ let s2=11;const r=()=>(s2=s2*16807%2147483647)/2147483647;
+ if(id==='orman'){
+  let trees='';for(let i=0;i<24;i++){const x=r()*820-10,y=222+r()*36,h=50+r()*60;trees+=`<path d="M${x} ${y-h} L${x-h*.32} ${y} L${x+h*.32} ${y}Z" fill="${i%2?'#2f6a38':'#3a7d40'}"/>`}
+  let near='';for(let i=0;i<9;i++){const x=i*100+r()*40;near+=`<rect x="${x-5}" y="230" width="10" height="72" fill="#4a3322"/><circle cx="${x}" cy="216" r="${30+r()*12}" fill="#2c6a2a"/><circle cx="${x-18}" cy="230" r="20" fill="#3f8a36"/>`}
+  let ferns='';for(let i=0;i<14;i++){const x=r()*800;ferns+=`<path d="M${x} 390 q-22 -30 -42 -20 M${x} 390 q0 -42 -10 -52 M${x} 390 q22 -30 42 -20" stroke="#5fae3f" stroke-width="5" fill="none" stroke-linecap="round"/>`}
+  return `<defs><linearGradient id="skyO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4d6"/><stop offset="1" stop-color="#e2f2d2"/></linearGradient></defs>
+<rect width="800" height="400" fill="url(#skyO)"/><circle cx="640" cy="80" r="36" fill="#fff6c8"/>
+<path d="M0 230 Q150 150 300 215 T600 200 T800 210 V400 H0Z" fill="#7ab48a"/>${trees}
+<path d="M0 265 Q200 240 400 268 T800 262 V400 H0Z" fill="#3c7a3a"/>${near}
+<path d="M0 322 Q200 306 400 326 T800 318 V346 Q600 338 400 350 T0 346Z" fill="#3a9fd0"/>
+<path d="M0 340 Q400 330 800 340 V400 H0Z" fill="#244d1c"/>${ferns}`}
+ if(id==='kanyon'){
+  let rocks='';for(let i=0;i<10;i++){const x=r()*800,y=360+r()*30;rocks+=`<ellipse cx="${x}" cy="${y}" rx="${10+r()*18}" ry="${6+r()*8}" fill="#9a5a2e"/>`}
+  return `<defs><linearGradient id="skyK" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9d07a"/><stop offset="1" stop-color="#f08a4b"/></linearGradient></defs>
+<rect width="800" height="400" fill="url(#skyK)"/><circle cx="150" cy="90" r="50" fill="#fff1b8"/>
+<path d="M0 240 L30 240 L50 140 L170 140 L190 240 L320 240 L335 180 L430 180 L445 240 L560 240 L580 120 L720 120 L740 240 L800 240 V400 H0Z" fill="#c96a3a"/>
+<path d="M52 165 H170 M58 195 H182 M582 150 H720 M588 182 H730 M336 205 H432" stroke="#a84e28" stroke-width="6"/>
+<path d="M0 270 Q400 255 800 272 V400 H0Z" fill="#e0a060"/>
+<path d="M0 300 L0 196 L90 196 L112 300Z M700 300 L720 166 L800 166 V300Z" fill="#8f3d1f"/>
+<path d="M0 230 H90 M712 210 H800" stroke="#73301a" stroke-width="6"/>
+<path d="M0 315 Q200 300 400 318 T800 312 V326 Q600 322 400 332 T0 330Z" fill="#b8743e"/>
+<path d="M0 345 Q400 330 800 348 V400 H0Z" fill="#c98244"/>${rocks}`}
+ let em='';for(let i=0;i<26;i++)em+=`<circle cx="${r()*800}" cy="${200+r()*150}" r="${1+r()*2.4}" opacity="${.4+r()*.5}"><animate attributeName="cy" values="340;${60+r()*120}" dur="${4+r()*5}s" begin="${-r()*6}s" repeatCount="indefinite"/></circle>`;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)em='';
+ return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12060a"/><stop offset="1" stop-color="#5a1a0c"/></linearGradient>
+<linearGradient id="lava" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4d0a"/><stop offset=".5" stop-color="#ffc23a"/><stop offset="1" stop-color="#ff4d0a"/></linearGradient></defs>
+<rect width="800" height="400" fill="url(#sky)"/>
+<path d="M0 260 L120 150 L170 175 L260 60 L300 52 L340 70 L430 200 L520 140 L600 210 L700 120 L800 190 V400 H0Z" fill="#2a120c"/>
+<path d="M262 62 Q280 90 270 130 Q290 100 300 54Z" fill="#ff5a12"/>
+<path d="M270 130 Q260 170 240 200" stroke="#ff6a1a" stroke-width="6" fill="none" opacity=".8"/>
+<ellipse cx="282" cy="40" rx="50" ry="18" fill="#3a1d18" opacity=".7"/><ellipse cx="300" cy="18" rx="40" ry="14" fill="#2c1512" opacity=".6"/>
+<path d="M0 300 L90 250 L200 280 L330 230 L470 270 L600 240 L800 280 V400 H0Z" fill="#1c0c08"/>
+<path d="M0 330 Q200 316 400 334 T800 326 V350 Q600 344 400 356 T0 352Z" fill="url(#lava)"/>
+<path d="M0 350 Q400 340 800 350 V400 H0Z" fill="#120806"/><g fill="#ffb02e">${em}</g>`;
+}
+
+/* ---------- 2D drawings ---------- */
+function eye(x,y,glow){return glow?`<circle cx="${x}" cy="${y}" r="3.4" fill="#ff3b1a"/><circle cx="${x}" cy="${y}" r="1.4" fill="#ffe27a"/>`:`<circle cx="${x}" cy="${y}" r="3" fill="#fff8e0"/><circle cx="${x+.8}" cy="${y}" r="1.7" fill="#1a0a00"/>`}
+function theropod(d){
+ const nk=d.neck,L=d.L,H=d.H,hx=136+nk*16,hy=46-nk*24;let s='';
+ s+=`<ellipse cx="108" cy="138" rx="72" ry="6" fill="#000" opacity=".3"/>`;
+ s+=`<path d="M92 78 Q78 100 88 114 L82 134 L98 134 L96 116 Q106 100 104 82Z" fill="${d.d}"/>`;
+ s+=`<path d="M76 60 Q40 46 4 34 Q32 62 80 84Z" fill="${d.c}"/>`;
+ if(d.sail){s+=`<path d="M64 62 Q76 6 100 12 Q124 6 134 58Z" fill="${d.a}"/>`;for(let x=74;x<=126;x+=9)s+=`<path d="M${x} 60 L${x+(x-100)*.15} ${x<84||x>118?30:16}" stroke="#7a3a14" stroke-width="2" opacity=".5"/>`}
+ if(d.spk)for(let i=0;i<7;i++){const x=70+i*10,y=52-Math.sin(i/6*Math.PI)*6;s+=`<path d="M${x-5} ${y+6} L${x} ${y-14} L${x+5} ${y+6}Z" fill="${d.a}"/>`}
+ s+=`<ellipse cx="105" cy="70" rx="38" ry="22" fill="${d.c}"/>`;
+ s+=`<path d="M76 78 Q104 100 136 78 Q108 90 76 78Z" fill="${d.b}"/>`;
+ for(const x of [86,98,110])s+=`<path d="M${x} 50 q5 8 1 16" stroke="${d.a}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="${d.glow?.95:.55}"/>`;
+ if(d.glow)s+=`<path d="M60 64 l10 4 l-4 6 M114 82 l8 -4 l4 6 M40 50 l8 2" stroke="${d.a}" stroke-width="2.5" fill="none"/>`;
+ s+=`<path d="M120 52 Q${hx-12} ${hy-H*.6} ${hx+2} ${hy-H*.5} L${hx+6} ${hy+H*.5} Q${hx-6} ${hy+H} 134 84Z" fill="${d.c}"/>`;
+ if(d.crest)s+=`<path d="M${hx+4} ${hy-H*.5} Q${hx-16} ${hy-H-18} ${hx-38} ${hy-H-22} L${hx-36} ${hy-H-15} Q${hx-16} ${hy-H-10} ${hx+10} ${hy}Z" fill="${d.a}"/>`;
+ s+=`<path d="M${hx} ${hy-H*.6} Q${hx+L*.35} ${hy-H*.95} ${hx+L} ${hy-H*.25} Q${hx+L+4} ${hy+H*.1} ${hx+L-1} ${hy+H*.35} L${hx+6} ${hy+H*.6} Q${hx-6} ${hy+H*.4} ${hx} ${hy-H*.6}Z" fill="${d.c}"/>`;
+ const my=hy+H*.12;
+ s+=`<path d="M${hx+8} ${my+1} L${hx+L-2} ${my-1}" stroke="${d.glow?d.a:d.d}" stroke-width="1.6"/>`;
+ if(d.teeth)for(let x=hx+12;x<hx+L-5;x+=5)s+=`<path d="M${x} ${my} l2 3.5 l2 -3.5Z" fill="#fff6dc"/>`;
+ else s+=`<path d="M${hx+L-8} ${hy-H*.35} Q${hx+L+4} ${hy} ${hx+L-6} ${hy+H*.35}Z" fill="${d.a}" opacity=".8"/>`;
+ if(d.brow)s+=`<path d="M${hx+L*.2} ${hy-H*.75} l4 -7 l4 6Z" fill="${d.a}"/>`;
+ if(d.bull)s+=`<path d="M${hx+L*.22} ${hy-H*.7} q-2 -12 -8 -16 q8 4 13 14Z" fill="#efe3c4"/>`;
+ s+=eye(hx+L*.3,hy-H*.32,d.glow);
+ if(d.wings)s+=`<path d="M124 76 Q104 30 70 34 Q96 52 110 88Z" fill="${d.a}" opacity=".9"/><path d="M78 70 Q60 96 40 98 Q62 90 82 80Z" fill="${d.a}" opacity=".8"/>`;
+ s+=`<path d="M126 76 L${132+d.arms} ${84+d.arms}" stroke="${d.c}" stroke-width="${d.arms}" stroke-linecap="round"/>`;
+ if(d.feath)s+=`<path d="M122 74 l-6 10 M126 76 l-4 11" stroke="${d.a}" stroke-width="2"/>`;
+ s+=`<path d="M104 80 Q122 100 108 116 L114 134 L132 134 L118 116 Q132 96 122 74Z" fill="${d.c}"/><path d="M128 134 l6 -2 l-2 3Z" fill="#efe3c4"/>`;
+ return s;
+}
+function ceratops(d){return `<ellipse cx="104" cy="138" rx="80" ry="6" fill="#000" opacity=".3"/>
+<path d="M64 84 L58 134 L74 134 L80 90Z M138 86 L140 134 L154 134 L152 88Z" fill="${d.d}"/>
+<path d="M58 66 Q28 70 6 90 Q34 86 60 92Z" fill="${d.c}"/>
+<ellipse cx="100" cy="74" rx="52" ry="29" fill="${d.c}"/>
+<path d="M60 86 Q100 108 146 84 Q100 96 60 86Z" fill="${d.b}"/>
+<circle cx="146" cy="56" r="30" fill="${d.a}"/>${[0,1,2,3,4,5,6].map(i=>{const a=Math.PI*(.62+i*.2);return `<circle cx="${146+Math.cos(a)*31}" cy="${56-Math.sin(a)*31}" r="4" fill="${d.d}"/>`}).join('')}
+<circle cx="146" cy="58" r="20" fill="${d.d}" opacity=".35"/>
+<path d="M138 56 Q170 52 190 78 Q195 88 184 92 L156 98 Q138 94 134 76Z" fill="${d.c}"/>
+<path d="M184 78 Q198 84 188 94 L180 90Z" fill="${d.d}"/>
+<path d="M150 58 L182 34 L156 66Z" fill="#cbbd9c"/><path d="M158 56 L198 28 L164 64Z" fill="#efe3c4"/><path d="M176 72 L184 56 L184 76Z" fill="#efe3c4"/>
+${eye(164,67)}
+<path d="M84 86 Q72 110 78 134 L94 134 Q98 110 104 94Z M118 92 L114 134 L130 134 L134 94Z" fill="${d.c}"/>`}
+function stego(d){const P=[[54,72,14],[68,58,18],[84,48,22],[100,44,24],[116,46,22],[132,54,18],[146,66,14]];
+ return `<ellipse cx="100" cy="138" rx="82" ry="6" fill="#000" opacity=".3"/>
+<path d="M62 84 L56 134 L74 134 L84 90Z M140 86 L144 134 L158 134 L154 88Z" fill="${d.d}"/>
+${P.map(([x,y,s],i)=>`<path d="M${x-s*.5} ${y+8} L${x+(i%2?3:-3)} ${y-s*1.1} L${x+s*.5} ${y+8}Z" fill="${i%2?d.a:'#d65a35'}"/>`).join('')}
+<path d="M46 86 Q22 80 4 66 Q22 94 52 98Z" fill="${d.c}"/>
+<path d="M8 70 l-8 -14 l12 8Z M14 74 l0 -18 l6 16Z M10 78 l-10 -6 l12 2Z" fill="#efe3c4"/>
+<path d="M40 94 Q70 38 110 40 Q150 44 170 90 Q110 106 40 94Z" fill="${d.c}"/>
+<path d="M56 96 Q110 112 160 92 Q110 104 56 96Z" fill="${d.b}"/>
+<path d="M160 80 Q180 86 194 96 Q198 104 188 106 L172 104 Q160 98 156 92Z" fill="${d.c}"/>${eye(184,97)}
+<path d="M80 92 Q70 112 76 134 L94 134 Q98 112 104 98Z M128 96 L126 134 L140 134 L142 96Z" fill="${d.c}"/>`}
+function ankylo(d){let bumps='';for(let r=0;r<3;r++)for(let i=0;i<7-r;i++)bumps+=`<circle cx="${52+r*8+i*16}" cy="${66+r*10}" r="${4.5-r}" fill="${d.a}"/>`;
+ return `<ellipse cx="100" cy="138" rx="84" ry="6" fill="#000" opacity=".3"/>
+<path d="M60 96 L58 134 L74 134 L76 98Z M136 96 L138 134 L152 134 L150 98Z" fill="${d.d}"/>
+<path d="M36 88 Q20 90 10 88 L12 96 Q24 98 40 100Z" fill="${d.c}"/><ellipse cx="10" cy="92" rx="11" ry="9" fill="${d.a}"/>
+<path d="M30 102 Q38 54 100 52 Q162 54 170 102Z" fill="${d.c}"/>${bumps}
+${[40,60,80,100,120,140,160].map(x=>`<path d="M${x-5} 100 L${x} 110 L${x+5} 100Z" fill="#efe3c4"/>`).join('')}
+<path d="M160 78 Q190 74 198 92 Q196 102 186 104 L162 102Z" fill="${d.c}"/><path d="M170 76 l-4 -8 l9 5Z" fill="#efe3c4"/>${eye(180,86)}
+<path d="M80 100 L78 134 L94 134 L96 100Z M118 100 L120 134 L134 134 L132 100Z" fill="${d.c}"/>`}
+function sauro(d){const hx=d.hx,hy=d.hy,br=d.id==='brachio';
+ return `<ellipse cx="96" cy="138" rx="84" ry="6" fill="#000" opacity=".3"/>
+<path d="M58 96 L56 134 L72 134 L74 98Z M104 96 L108 134 L122 134 L120 96Z" fill="${d.d}"/>
+<path d="M44 76 Q14 78 0 ${br?102:110} Q22 ${br?94:98} 48 94Z" fill="${d.c}"/>
+<path d="M106 66 Q${hx-30} ${hy+10} ${hx-14} ${hy-4} L${hx-4} ${hy+7} Q${hx-34} ${hy+40} 128 94Z" fill="${d.c}"/>
+<ellipse cx="86" cy="82" rx="48" ry="27" fill="${d.c}"/>
+<path d="M48 92 Q86 114 128 92 Q86 104 48 92Z" fill="${d.b}"/>
+<ellipse cx="${hx}" cy="${hy}" rx="15" ry="7.5" fill="${d.c}"/>${br?`<circle cx="${hx-5}" cy="${hy-6}" r="6" fill="${d.c}"/>`:''}${eye(hx+1,hy-3)}
+${[70,86,102].map(x=>`<path d="M${x} 60 q4 8 0 14" stroke="${d.a}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".45"/>`).join('')}
+<path d="M80 98 L78 134 L94 134 L96 98Z M124 ${br?86:92} L126 134 L142 134 L138 ${br?84:92}Z" fill="${d.c}"/>`}
+function dino(d,flip){const body={th:theropod,ce:ceratops,st:stego,an:ankylo,sa:sauro}[d.t](d);
+ return `<svg viewBox="0 0 220 150" role="img" aria-label="${d.name}"><g${flip?' transform="translate(220,0) scale(-1,1)"':''}>${body}</g></svg>`}
+
+/* ---------- special powers ---------- */
+const SP={
+ compy:{n:'Sürü Saldırısı',k:'3 hızlı ısırık',f:(a,t)=>{let s=0;for(let i=0;i<3;i++)s+=dealt(a,t,.8);return `3 ısırıkta toplam ${s} hasar!`}},
+ micro:{n:'Süzülme',k:'havaya süzül, sonraki saldırıdan kaç',f:(a,t)=>{a.dodge=1;return `Havaya süzüldü ve ${dealt(a,t,1.3)} hasar verdi!`}},
+ galli:{n:'Hızlı Kaçış',k:'kaç ve can kazan',f:(a,t)=>{a.dodge=1;return `Rüzgâr gibi kaçtı, ${heal(a,.2)} can kazandı!`}},
+ raptor:{n:'Orak Pençe',k:'2,2 kat kritik vuruş',f:(a,t)=>`Orak pençe: ${dealt(a,t,2.2)} hasar!`},
+ para:{n:'Trompet Sesi',k:'rakibi 1 tur sersemletir',f:(a,t)=>{ev(['b','TUUUUUT!']);const x=dealt(a,t,1);if(x)t.stun=1;return `Trompet sesi! ${x} hasar, rakip sersemledi.`}},
+ stego:{n:'Diken Kuyruk',k:'2 kat + hasar yansıtır',f:(a,t)=>{a.reflect=1;return `Diken kuyruk: ${dealt(a,t,2)} hasar! Sıradaki saldırıyı geri yansıtacak.`}},
+ anky:{n:'Topuz Kuyruk',k:'1,8 kat + sersemletir',f:(a,t)=>{ev(['q']);const x=dealt(a,t,1.8);if(x)t.stun=1;return `Topuz kuyruk: ${x} hasar, rakip sersemledi!`}},
+ trike:{n:'Boynuz Hücumu',k:'2,5 kat boynuz darbesi',f:(a,t)=>`Üç boynuzla hücum: ${dealt(a,t,2.5)} hasar!`},
+ allo:{n:'Pusu',k:'2 kat + 3 tur kanama',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.bleed={n:3,v:Math.round(a.d.atk*.4)};return `Pusudan saldırdı: ${x} hasar, rakip kanıyor!`}},
+ carno:{n:'Boğa Toslaması',k:'2 kat + sersemletir',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.stun=1;return `Boynuzlarla tosladı: ${x} hasar, rakip sersemledi!`}},
+ rex:{n:'Kral Kükremesi',k:'3 kat dev ısırık',f:(a,t)=>{ev(['b','ROOOAAARR!']);ev(['q']);return `Kralın ısırığı: ${dealt(a,t,3)} hasar!`}},
+ giga:{n:'Dev Pençe',k:'2,6 kat + can kazanır',f:(a,t)=>{const x=dealt(a,t,2.6);return `Dev pençe: ${x} hasar ve ${heal(a,.15)} can!`}},
+ spino:{n:'Su Dalışı',k:'suya dal, kaç, 2 kat vur',f:(a,t)=>{a.dodge=1;return `Suya daldı ve çıkıp ${dealt(a,t,2)} hasar verdi!`}},
+ brachio:{n:'Kuyruk Kamçısı',k:'2 kat + kalkan',f:(a,t)=>{a.def=.4;return `Kuyruk kamçısı: ${dealt(a,t,2)} hasar, kalkan açıldı!`}},
+ bronto:{n:'Deprem Kükremesi',k:'deprem yapar, yerden dikenler çıkar, 3,2 kat + sersemletir',cd:4,f:(a,t)=>{ev(['b','AAAOOOAAOOOO!']);ev(['q']);ev(['s',t.key]);const x=dealt(a,t,3.2,1);if(x)t.stun=1;return `Yer sarsıldı, yerin altından dikenler fırladı! ${x} hasar!`}},
+ kiyamet:{n:'Kıyamet',k:'gökten dev kayalar yağdırır, 4,5 kat',cd:4,f:(a,t)=>{ev(['b','KIYAMET!']);ev(['q']);ev(['r',t.key]);return `Gökten dev kayalar yağdı! ${dealt(a,t,4.5,1)} hasar!`}}
+};
+const cdOf=d=>SP[d.id].cd||3;
+const LOUD=['bronto','kiyamet','rex','para'];
+
+/* ---------- state ---------- */
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:''};
+const KEY='dino-arena-v1';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let B=null,tab='battle',T=null,P=null,EV=[];
+const power=d=>d.hp+d.atk*5;
+const reward=d=>Math.round((d.hp+d.atk*6)*4/10)*10;
+const DF=()=>DIFF[S.diff]||DIFF.normal;
+const rew=d=>Math.round(reward(d)*DF().rw/10)*10;
+const roll=x=>Math.max(1,Math.round(x*(.8+Math.random()*.4)));
+const is3D=()=>S.mode==='3d'&&!!T;
+const arena=$('arena');
+const mk=(d,key,bot)=>{const m=bot?DF().m:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
+function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.secret&&d.id!==me.id).sort((a,b)=>Math.abs(power(a)-p)-Math.abs(power(b)-p))}
+
+function renderTop(){$('pts').textContent=fmt(S.points)}
+function earnTurn(){const b=Math.random()<.5?5:8;S.points+=b;save();renderTop();const p=$('plus');p.textContent='+'+b;p.classList.remove('go');void p.offsetWidth;p.classList.add('go')}
+function newBattle(){
+ const me=by[S.active],p=power(me),all=foePool();
+ let pool=all.filter(d=>power(d)>=p*.6&&power(d)<=p*1.35);
+ if(!pool.length)pool=all.slice(0,3);
+ const foe=pool[Math.floor(Math.random()*pool.length)];
+ B={me:mk(me,'me'),foe:mk(foe,'foe',true),busy:false,over:false,log:`Vahşi bir ${foe.name} çıktı! Kazanırsan +${fmt(rew(foe))} puan.`};
+ $('fMe').className='fighter f-me';$('fFoe').className='fighter f-foe';$('fAlly').hidden=true;
+ $('fMe').innerHTML=dino(me,false);$('fFoe').innerHTML=dino(foe,true);
+ $('result').hidden=true;arena.classList.remove('exploring');
+ renderBattle();
+}
+function nextFight(){
+ if(P){P.r.presence({dino:S.active}).catch(()=>{});renderPartyLobby();return}
+ if(S.mode==='3d'){if(T)enterExplore();else applyMode()}else newBattle()}
+function hpCard(x,label){const pct=Math.max(0,x.hp/x.max*100);const tg=[x.stun?'Sersem':'',x.dodge?'Kaçacak':'',x.def?'Kalkan':'',x.reflect?'Yansıtıyor':'',x.bleed&&x.bleed.n?'Kanıyor':'',x.rage?'Öfkeli':''].filter(Boolean).join(' · ');
+ return `<div class="nm">${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}<span>Güç ${Math.round(x.d.atk*(x.atkM||1))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${Math.max(0,x.hp)} / ${x.max}</div><div class="tags">${tg}</div>`}
+function renderBattle(){
+ const party=B&&B.party;
+ $('modeTag').textContent=(party?'Parti · ':'')+(S.mode==='3d'?'3D':'2D')+' · '+MAPS[S.map].n+(party?'':' · '+DF().n);
+ if(!B){
+  $('log').textContent=S.mode==='3d'?`${MAPS[S.map].n} haritasındasın. Etrafta dolaş, bir dinozorun yanına git ve savaş!`:'';
+  $('aAtk').disabled=$('aDef').disabled=$('aSp').disabled=true;$('spInfo').textContent=S.active?SP[S.active].n:'';renderGoal();return}
+ if(party)return renderParty();
+ $('hpAlly').hidden=true;
+ $('hpMe').innerHTML=hpCard(B.me,'Sen');$('hpFoe').innerHTML=hpCard(B.foe,'');
+ $('log').textContent=B.log;
+ const lock=B.busy||B.over;
+ $('aAtk').disabled=lock;$('aDef').disabled=lock;$('aSp').disabled=lock||B.me.cd>0;
+ const sp=SP[B.me.d.id];
+ $('spInfo').textContent=B.me.cd>0?`${sp.n}: ${B.me.cd} tur sonra`:`${sp.n}: hazır!`;
+ renderGoal();
+}
+function renderGoal(){
+ const list=DINOS.filter(d=>!d.secret&&!S.owned.includes(d.id)&&d.price>0).sort((a,b)=>a.price-b.price);
+ const next=list.find(d=>d.price>S.points)||list[0];
+ if(!next){$('goal').innerHTML=`<div style="grid-column:1/-1;font-weight:900">Bütün dinozorları topladın! Sen gerçek bir dinozor ustasısın.</div>`;return}
+ const pct=Math.min(100,S.points/next.price*100),left=next.price-S.points;
+ $('goal').innerHTML=`${dino(next,false)}<div><b style="font-size:18px">Sıradaki hedef: ${next.name}</b> · <span style="color:var(--mute)">${left>0?`${fmt(left)} puan kaldı`:'Almaya yetiyor! Dükkâna git.'}</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+
+/* ---------- effects ---------- */
+const FPOS={me:[26,34],foe:[72,34],ally:[24,50]},FPOS3={me:[30,62],foe:[50,34],ally:[72,48]};
+function float(side,txt){if(!side)return;const p=(is3D()?FPOS3:FPOS)[side]||FPOS.foe;const s=document.createElement('div');s.className='dmg';s.textContent=txt;s.style.left=p[0]+'%';s.style.top=p[1]+'%';arena.appendChild(s);setTimeout(()=>s.remove(),900)}
+const elFor=side=>side==='me'?$('fMe'):side==='ally'?$('fAlly'):$('fFoe');
+function lunge(side){if(!side)return;if(is3D()){T.lunge[side]=1;return}const el=elFor(side);el.classList.add('lunge');setTimeout(()=>el.classList.remove('lunge'),260)}
+function hitAnim(side){if(!side)return;if(is3D()){T.hit[side]=1;if(side==='me'){T.shake=Math.max(T.shake,.35);const h=$('hurt');h.classList.add('on');setTimeout(()=>h.classList.remove('on'),120)}return}
+ const el=elFor(side);el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
+function banner(t){const b=document.createElement('div');b.className='banner';b.textContent=t;arena.appendChild(b);setTimeout(()=>b.remove(),1500)}
+function quake(){arena.classList.remove('quake');void arena.offsetWidth;arena.classList.add('quake');if(T)T.shake=.9}
+function spikes(side){if(is3D()){fx3D('spikes',side);return}
+ const w=document.createElement('div');w.className='spk';if(side==='foe')w.style.right='1%';else w.style.left='1%';
+ let p='';for(let i=0;i<11;i++){const x=6+i*19+(i%2)*4,h=60+((i*37)%50);p+=`<path d="M${x-9} 120 L${x} ${120-h} L${x+9} 120Z" fill="${i%2?'#e8dcc0':'#bfae8c'}" stroke="#5a4628" stroke-width="2" style="animation-delay:${i*40}ms"/>`}
+ w.innerHTML=`<svg viewBox="0 0 220 120" preserveAspectRatio="none">${p}<path d="M0 116 Q110 104 220 116 V120 H0Z" fill="#3a2016"/></svg>`;arena.appendChild(w);setTimeout(()=>w.remove(),1700)}
+function rocks(side){if(is3D()){fx3D('rocks',side);return}
+ for(let i=0;i<6;i++){const r=document.createElement('div');r.className='rock';r.style.left=((side==='foe'?54:6)+Math.random()*32)+'%';r.style.bottom=(4+Math.random()*22)+'%';r.style.animationDelay=(i*110)+'ms';
+ r.innerHTML=`<svg viewBox="0 0 100 100"><path d="M20 30 L45 8 L78 18 L94 50 L80 84 L40 94 L10 70Z" fill="#4a3a34"/><path d="M45 8 L78 18 L60 40 L30 36Z" fill="#6b5a52"/><path d="M60 40 L80 84 L94 50Z" fill="#2e2420"/><path d="M30 60 l12 6 l-6 10 M62 56 l10 -6" stroke="#ff6a1a" stroke-width="4" fill="none"/></svg>`;
+ arena.appendChild(r);setTimeout(()=>r.remove(),1900)}}
+function sideFor(k){if(!B||!B.party||!P)return k;if(k===P.myKey)return 'me';if(k==='F')return 'foe';if(k==='H'||k==='G')return P.kind==='rakip'?'foe':'ally';return null}
+function playEv(e){const k=e[0],s=e[0]==='b'?null:sideFor(e[1]);
+ if(k==='l')lunge(s);else if(k==='t')float(s,String(e[2]).slice(0,12));else if(k==='h'){float(s,'-'+(+e[2]||0));hitAnim(s)}
+ else if(k==='b')banner(String(e[1]).slice(0,40));else if(k==='q')quake();else if(k==='s')spikes(s);else if(k==='r')rocks(s)}
+function ev(e){if(B&&B.party&&P&&P.role==='host')EV.push(e);playEv(e)}
+
+/* ---------- combat ---------- */
+function heal(x,p){const h=Math.round(x.max*p);x.hp=Math.min(x.max,x.hp+h);ev(['t',x.key,'+'+h]);return h}
+function dealt(a,t,mult,noDodge){
+ ev(['l',a.key]);
+ if(t.dodge&&!noDodge){t.dodge=0;ev(['t',t.key,'Kaçtı!']);return 0}
+ if(noDodge)t.dodge=0;
+ let dmg=roll(a.d.atk*(a.atkM||1)*(a.rage?1.3:1)*mult);
+ if(t.def){dmg=Math.max(1,Math.round(dmg*t.def));t.def=0}
+ t.hp-=dmg;ev(['h',t.key,dmg]);
+ if(t.reflect){const r=Math.round(dmg*.5);a.hp-=r;t.reflect=0;ev(['t',a.key,'-'+r])}
+ return dmg;
+}
+function defend(x){x.def=.5;return `${x.d.name} savunmaya geçti ve ${heal(x,.08)} can kazandı.`}
+function bleedTick(x){if(x.bleed&&x.bleed.n>0){x.hp-=x.bleed.v;x.bleed.n--;ev(['t',x.key,'-'+x.bleed.v]);return ` ${x.d.name} kanamadan ${x.bleed.v} can kaybetti.`}return ''}
+function botMove(f,t){
+ const D=DF(),real=S.real,carn=isCarn(f.d);let pre='';
+ if(real&&carn&&!f.rage&&f.hp<f.max*.3){f.rage=1;ev(['b','ÖFKELENDİ!']);pre=`${f.d.name} öfkelendi! `}
+ if(real&&!carn&&f.hp<f.max*.25&&Math.random()<.35)return {flee:1,txt:`${f.d.name} korkup kaçtı!`};
+ const spC=D.sp+(real&&carn?.15:0),dfC=real?(carn?0:(f.hp<f.max*.5?.3:.08)):D.df;
+ if(f.cd===0&&Math.random()<spC){const sp=SP[f.d.id];if(!LOUD.includes(f.d.id))ev(['b',sp.n+'!']);const r=sp.f(f,t);f.cd=cdOf(f.d);return {txt:pre+`${f.d.name} özel gücünü kullandı! `+r}}
+ if(Math.random()<dfC)return {txt:pre+defend(f)};
+ const big=Math.random()<.2,x=dealt(f,t,big?1.5:1);return {txt:pre+(x?`${f.d.name} ${big?'çok sert ':''}saldırdı: ${x} hasar.`:`${f.d.name} saldırdı ama ıskaladı!`)};
+}
+function check(){if(B.foe.hp<=0){B.foe.hp=0;finish(true);return true}if(B.me.hp<=0){B.me.hp=0;finish(false);return true}return false}
+function act(k){
+ if(!B||B.over)return;
+ if(B.party){if(P.role==='host')hostAct('H',k);else guestReq(k);return}
+ if(B.busy)return;
+ const m=B.me,f=B.foe;let txt;
+ if(k==='def')txt=defend(m);
+ else if(k==='sp'){if(m.cd>0)return;const sp=SP[m.d.id];if(!LOUD.includes(m.d.id))ev(['b',sp.n+'!']);txt=sp.f(m,f);m.cd=cdOf(m.d)}
+ else{const x=dealt(m,f,1);txt=x?`${m.d.name} ısırdı: ${x} hasar.`:`Iskaladın! ${f.d.name} kaçtı.`}
+ earnTurn();
+ B.log=txt;if(check())return;
+ B.busy=true;renderBattle();setTimeout(foeTurn,k==='sp'?1400:850);
+}
+function foeTurn(){
+ if(!B||B.over||B.party)return;
+ const f=B.foe,m=B.me;f.cd=Math.max(0,f.cd-1);
+ let txt=bleedTick(f);
+ if(check())return;
+ if(f.stun){f.stun=0;txt=`${f.d.name} sersemlemiş, bu turu kaçırdı!`+txt}
+ else{const r=botMove(f,m);if(r.flee){B.log=r.txt;finish(true,true);return}txt=r.txt+txt}
+ m.cd=Math.max(0,m.cd-1);
+ txt+=bleedTick(m);
+ B.log=txt;if(check())return;
+ if(m.stun){m.stun=0;B.log+=` ${m.d.name} sersemledi, sıra yine rakipte!`;renderBattle();setTimeout(foeTurn,1300);return}
+ B.busy=false;renderBattle();
+}
+function finish(win,fled){
+ B.over=true;B.busy=false;const r=fled?Math.round(rew(B.foe.d)/20)*10:win?rew(B.foe.d):50;S.points+=r;if(win&&!fled)S.wins++;save();
+ if(!is3D()&&!fled)(win?$('fFoe'):$('fMe')).classList.add('ko');
+ if(fled&&!is3D())$('fFoe').style.opacity='0';
+ if(!fled)B.log=win?`${B.foe.d.name} yenildi!`:`${B.me.d.name} yoruldu.`;
+ renderBattle();renderTop();
+ const in3=!!B.wild;
+ setTimeout(()=>{$('fFoe').style.opacity='';$('result').innerHTML=`<div><h2>${fled?'Rakip kaçtı!':win?'Kazandın!':'Kaybettin'}</h2><p class="price" style="justify-content:center">+${fmt(r)} ${boneSvg}</p><p>${fled?'Korkup kaçtı, yarım puan kazandın.':win?`Toplam ${S.wins} zafer.`:'Teselli puanı aldın. Tekrar dene!'}</p><button class="btn b-go" id="again">${in3?'Haritaya dön':win?'Yeni rakip':'Tekrar savaş'}</button></div>`;
+ $('result').hidden=false;$('again').onclick=()=>in3?endFight(win):newBattle()},800);
+}
+
+/* ---------- cards & tabs ---------- */
+function statRow(l,v,max){return `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><b>${v}</b></div>`}
+function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,54)}${btn}</div>`}
+function renderShop(){
+ $('shopGrid').innerHTML=DINOS.filter(d=>d.price>0).sort((a,b)=>a.price-b.price).map(d=>{const own=S.owned.includes(d.id),can=S.points>=d.price;
+  return cardHtml(d,`<div class="price">${fmt(d.price)} ${boneSvg}</div><button class="btn b-go" data-buy="${d.id}" ${own||!can?'disabled':''}>${own?'Bu sende var':can?'Satın al':`${fmt(d.price-S.points)} puan daha lazım`}</button>`)}).join('');
+}
+function renderMine(){
+ $('mineGrid').innerHTML=S.owned.map(id=>by[id]).filter(Boolean).map(d=>cardHtml(d,`<button class="btn b-go" data-use="${d.id}" ${S.active===d.id?'disabled':''}>${S.active===d.id?'Şu an savaşıyor':'Bununla savaş'}</button>`)).join('');
+}
+function show(t){tab=t;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+ for(const v of ['battle','shop','mine'])$('v-'+v).hidden=v!==t;
+ if(t==='shop')renderShop();if(t==='mine')renderMine();if(t==='battle')renderBattle();if(T)T.keys.clear();}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+$('aAtk').onclick=()=>act('atk');$('aSp').onclick=()=>act('sp');$('aDef').onclick=()=>act('def');
+$('shopGrid').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b)return;const d=by[b.dataset.buy];if(S.points<d.price||S.owned.includes(d.id))return;
+ S.points-=d.price;S.owned.push(d.id);S.active=d.id;save();renderTop();nextFight();show('mine')};
+$('mineGrid').onclick=e=>{const b=e.target.closest('[data-use]');if(!b)return;S.active=b.dataset.use;save();nextFight();show(P?'mine':'battle')};
+function startScreen(){$('start').hidden=false;
+ $('startGrid').innerHTML=DINOS.filter(d=>d.price===0&&!d.secret).map(d=>cardHtml(d,`<button class="btn b-go" data-pick="${d.id}">Bunu seç</button>`)).join('');}
+$('startGrid').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;S.points=0;S.owned=[b.dataset.pick];S.active=b.dataset.pick;S.started=true;S.wins=0;save();$('start').hidden=true;renderTop();nextFight();show('battle')};
+let armed=false;$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='Emin misin? Bütün puanlar silinir. Evet için tekrar bas.';setTimeout(()=>{armed=false;$('reset').textContent='Oyunu baştan başlat'},4000);return}
+ armed=false;$('reset').textContent='Oyunu baştan başlat';if(P)partyLeave(true);S={...S,points:0,owned:[],active:null,started:false,wins:0};save();renderTop();B=null;startScreen()};
+
+/* ---------- maps, options, lobby, admin ---------- */
+function renderMaps(){const h=Object.entries(MAPS).map(([id,m])=>`<button class="chip" data-map="${id}" aria-pressed="${S.map===id}">${m.n}</button>`).join('');$('maps').innerHTML='<b>Harita:</b>'+h;$('lobbyMaps').innerHTML=h;const pm=$('pMaps');if(pm)pm.innerHTML=h}
+function renderOpts(){const h=Object.entries(DIFF).map(([id,d])=>`<button class="chip" data-diff="${id}" aria-pressed="${S.diff===id}">${d.n}</button>`).join('')+`<button class="chip real" data-real="1" aria-pressed="${!!S.real}">Gerçek dinozor gibi davransın: ${S.real?'Açık':'Kapalı'}</button>`;
+ $('opts').innerHTML='<b>Zorluk:</b>'+h;$('lobbyOpts').innerHTML=h}
+function renderBg(){$('bgs').innerHTML=bg2D(S.map)}
+function setMap(id){S.map=id;save();renderMaps();renderBg();if(T){buildWorld();if(S.mode==='3d'&&!B)enterExplore()}if(P)hostCfg();renderBattle()}
+document.addEventListener('click',e=>{
+ const m=e.target.closest('[data-map]');if(m){if(P&&P.role==='guest')return;setMap(m.dataset.map);return}
+ const d=e.target.closest('[data-diff]');if(d){S.diff=d.dataset.diff;save();renderOpts();renderBattle();return}
+ if(e.target.closest('[data-real]')){S.real=!S.real;save();renderOpts();return}
+});
+$('lobbyArt').innerHTML=dino(by.rex,false)+dino(by.trike,true);
+$('toLobby').onclick=()=>{$('lobby').hidden=false};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+ if(P)partyLeave(true);
+ S.mode=b.dataset.mode;save();$('lobby').hidden=true;
+ if(!S.started||!by[S.active]){applyMode();startScreen();return}
+ applyMode();
+});
+$('openAdmin').onclick=()=>{$('admin').hidden=false;$('adMsg').textContent='';$('adPw').value='';$('adIn').hidden=true;$('adForm').hidden=false;setTimeout(()=>$('adPw').focus(),50)};
+$('adClose').onclick=()=>{$('admin').hidden=true};
+$('adForm').onsubmit=e=>{e.preventDefault();
+ if($('adPw').value.trim().toLowerCase()==='claude'){$('adForm').hidden=true;$('adIn').hidden=false;$('adArt').innerHTML=`<div style="background:#1e110c;border-radius:12px">${dino(by.kiyamet,false)}</div>`;
+  $('adMsg').textContent=S.owned.includes('kiyamet')?'Kıyamet Rex zaten sende!':'Giriş başarılı. Gizli canavarı açabilirsin.'}
+ else $('adMsg').textContent='Şifre yanlış!'};
+$('unlock').onclick=()=>{
+ if(!S.started){$('adMsg').textContent='Önce bir başlangıç dinozoru seçmelisin.';return}
+ if(!S.owned.includes('kiyamet'))S.owned.push('kiyamet');S.active='kiyamet';save();
+ $('adMsg').textContent='Kıyamet Rex açıldı ve savaşa hazır!';nextFight();
+};
+
+/* ---------- keyboard & touch ---------- */
+const KM={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r'};
+const blocked=e=>e.target.closest('input')||!$('lobby').hidden||!$('start').hidden||!$('admin').hidden||!$('party').hidden||tab!=='battle';
+document.addEventListener('keydown',e=>{
+ if(blocked(e))return;const k=e.key.toLowerCase();
+ if(is3D()&&!B){if(KM[k]){T.keys.add(KM[k]);e.preventDefault()}if((k==='f'||k===' '||k==='enter')&&T.near){e.preventDefault();startFight(T.near)}return}
+ if(k==='e')act('sp');else if(k==='a')act('atk');else if(k==='s')act('def');
+});
+document.addEventListener('keyup',e=>{if(T){const k=KM[e.key.toLowerCase()];if(k)T.keys.delete(k)}});
+addEventListener('blur',()=>{if(T)T.keys.clear()});
+document.querySelectorAll('#pad button').forEach(b=>{
+ const on=e=>{e.preventDefault();if(T)T.keys.add(b.dataset.k)},off=()=>{if(T)T.keys.delete(b.dataset.k)};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+$('near').onclick=()=>{if(T&&T.near)startFight(T.near)};
+let drag=null;const cv=$('c3d');
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag===null||!T||B)return;T.P.yaw+=(e.clientX-drag)*.006;drag=e.clientX});
+cv.addEventListener('pointerup',()=>{drag=null});cv.addEventListener('pointercancel',()=>{drag=null});
+
+
+/* ---------- party connection (own server, WebSocket) ---------- */
+function wsRoom(){return {join(name){return new Promise((res,rej)=>{
+ let ws,me=null,peers=[],handlers=[],errs=[],pres={},left=false,tries=0,opened=false;
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws';
+ const send=o=>{try{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}catch(e){}};
+ const emit=()=>{const ch={peers:peers.map(p=>({peer:p.peer,sameTab:p.peer===me,isMe:p.peer===me,presence:p.presence||{}}))};handlers.forEach(h=>{try{h(ch)}catch(e){}})};
+ const fail=()=>{errs.forEach(f=>{try{f({code:'upstream_error'})}catch(e){}})};
+ const connect=()=>{
+  try{ws=new WebSocket(url)}catch(e){if(!opened)rej(e);else fail();return}
+  ws.onopen=()=>{tries=0;send({t:'join',room:name});if(Object.keys(pres).length)send({t:'presence',patch:pres})};
+  ws.onmessage=m=>{let d;try{d=JSON.parse(m.data)}catch(e){return}
+   if(d.t==='joined'){me=d.you;if(!opened){opened=true;res(api)}}
+   else if(d.t==='peers'&&Array.isArray(d.peers)){peers=d.peers;emit()}
+   else if(d.t==='error'&&!opened){rej(new Error(d.msg||'error'))}};
+  ws.onclose=()=>{if(left)return;if(!opened){rej(new Error('closed'));return}
+   if(tries++<6)setTimeout(connect,1500);else fail()};
+ };
+ const api={name,
+  presence(patch){for(const k in patch){if(patch[k]===null)delete pres[k];else pres[k]=patch[k]}send({t:'presence',patch});return Promise.resolve()},
+  onPeers(h,onErr){handlers.push(h);if(onErr)errs.push(onErr);setTimeout(emit,0);return()=>{handlers=handlers.filter(x=>x!==h)}},
+  peers(){return peers},
+  leave(){left=true;try{send({t:'leave'});ws.close()}catch(e){}return Promise.resolve()}};
+ connect();
+ setTimeout(()=>{if(!opened){try{ws.close()}catch(e){}rej(new Error('timeout'))}},10000);
+})}}}
+/* ---------- party ---------- */
+const CODECH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+$('openParty').onclick=$('topParty').onclick=()=>{$('lobby').hidden=true;openParty()};
+$('pClose').onclick=()=>{$('party').hidden=true};
+$('pCreate').onclick=()=>{let c='';for(let i=0;i<5;i++)c+=CODECH[Math.floor(Math.random()*CODECH.length)];partyEnter(c,'host')};
+$('pJoin').onclick=()=>{const c=$('pCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('pMsg0').textContent='Parti kodunu yaz.';return}partyEnter(c,'guest')};
+$('pLeave').onclick=()=>partyLeave();
+$('pStart').onclick=()=>hostNewMatch();
+function openParty(){$('party').hidden=false;$('nick').value=S.nick||'';$('pMain').hidden=!!P;$('pLobby').hidden=!P;$('pMsg0').textContent='';renderPartyLobby()}
+async function partyEnter(code,role){
+ if(!S.started||!by[S.active]){$('pMsg0').textContent='Önce bir başlangıç dinozoru seçmelisin.';return}
+ const nick=($('nick').value||'').trim().slice(0,12)||'Oyuncu';S.nick=nick;save();
+ $('pMsg0').textContent='Bağlanıyor...';
+ const room=wsRoom();
+ let r;try{r=await room.join('dino-'+code.toLowerCase())}catch(e){$('pMsg0').textContent='Partiye bağlanılamadı. Biraz sonra tekrar dene.';return}
+ P={r,code,role,myKey:role==='host'?'H':'G',kind:'dost',mode:S.mode==='3d'?'3d':'2d',prevMode:S.mode,n:0,seen:0,reqN:0,lastReq:0,match:0,visMatch:-1,friend:null,had:false,paid:-1,shown:-1,waiting:false};
+ r.presence({role,nick,dino:S.active,cfg:role==='host'?cfg():null}).catch(()=>{});
+ r.onPeers(onPartyPeers,()=>partyLost());
+ $('pMain').hidden=true;$('pLobby').hidden=false;renderPartyLobby();
+}
+const cfg=()=>({mode:P.mode,kind:P.kind,map:S.map});
+function hostCfg(){if(P&&P.role==='host')P.r.presence({cfg:cfg()}).catch(()=>{})}
+function onPartyPeers(ch){
+ if(!P)return;
+ const fr=ch.peers.find(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest')&&p.presence.role!==P.role)||null;
+ if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null};
+  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def'].includes(q.k))hostAct('G',q.k)}}
+  else{const c=pr.cfg;if(c&&typeof c==='object'){P.kind=c.kind==='rakip'?'rakip':'dost';P.mode=c.mode==='3d'?'3d':'2d';if(MAPS[c.map]&&c.map!==S.map){S.map=c.map;renderMaps();renderBg();if(T)buildWorld()}}if(pr.st)guestApply(pr.st)}
+ }else{P.friend=null;if(P.had&&B&&B.party&&!B.over){B.over='left';B.log='Arkadaşın partiden ayrıldı.';renderBattle();partyFinish()}}
+ renderPartyLobby();
+}
+function partyLost(){if(!P)return;$('pMsg').textContent='Bağlantı koptu.';if(B&&B.party&&!B.over){B.over='left';B.log='Bağlantı koptu.';renderBattle();partyFinish()}}
+function renderPartyLobby(){
+ if(!P)return;
+ $('pCodeShow').textContent=P.code;
+ const me=by[S.active];
+ const ppl=$('pPeople');ppl.innerHTML='';
+ const a=document.createElement('div');a.textContent=`Sen: ${S.nick||'Oyuncu'} · ${me?me.name:''}${P.role==='host'?' (parti sahibi)':''}`;ppl.appendChild(a);
+ const b=document.createElement('div');
+ if(P.friend){b.textContent=`Arkadaşın: ${P.friend.nick} · ${P.friend.dino?by[P.friend.dino].name:'dinozor seçiyor'}`}else{b.className='wait';b.textContent=P.role==='host'?`Arkadaşın bekleniyor... Ona bu kodu söyle: ${P.code}`:'Parti sahibi bekleniyor...'}
+ ppl.appendChild(b);
+ const o=$('pOpts');
+ if(P.role==='host'){
+  o.innerHTML=`<label>Parti modu</label><div class="maps"><button class="chip" data-pm="2d" aria-pressed="${P.mode==='2d'}">2D</button><button class="chip" data-pm="3d" aria-pressed="${P.mode==='3d'}">3D</button></div>
+<label>Oyun</label><div class="maps"><button class="chip" data-pk="dost" aria-pressed="${P.kind==='dost'}">Dost: birlikte savaşın</button><button class="chip" data-pk="rakip" aria-pressed="${P.kind==='rakip'}">Rakip: birbirinizle savaşın</button></div>
+<label>Harita</label><div class="maps" id="pMaps"></div>`;renderMaps();
+  o.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{P.mode=x.dataset.pm;hostCfg();renderPartyLobby()});
+  o.querySelectorAll('[data-pk]').forEach(x=>x.onclick=()=>{P.kind=x.dataset.pk;hostCfg();renderPartyLobby()});
+  $('pStart').hidden=false;$('pStart').disabled=!(P.friend&&P.friend.dino);$('pStart').textContent=P.match?'Yeni maç başlat':'Başlat';
+  $('pMsg').textContent=P.friend?'':'Arkadaşın kodu girince burada görünecek.';
+ }else{
+  o.innerHTML='';const t=document.createElement('p');t.textContent=`Mod: ${P.mode==='3d'?'3D':'2D'} · Oyun: ${P.kind==='rakip'?'Rakip':'Dost'} · Harita: ${MAPS[S.map].n}`;o.appendChild(t);
+  $('pStart').hidden=true;$('pMsg').textContent=P.match?'':'Parti sahibi başlatınca oyun başlayacak.';
+ }
+}
+function pickBoss(H,G){const avg=(power(H.d)+power(G.d))/2;const c=DINOS.filter(d=>!d.secret).sort((a,b)=>Math.abs(power(a)-avg*1.3)-Math.abs(power(b)-avg*1.3)).slice(0,3);return c[Math.floor(Math.random()*c.length)]}
+function hostNewMatch(){
+ if(!P||P.role!=='host'||!P.friend||!P.friend.dino)return;
+ P.match++;EV=[];
+ const H=mk(by[S.active],'H'),G=mk(by[P.friend.dino],'G');let F=null;
+ if(P.kind==='dost'){F=mk(pickBoss(H,G),'F',true);F.hp=F.max=Math.round(F.max*1.8)}
+ B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,log:P.kind==='dost'?`Dev bir ${F.d.name} geldi! Birlikte yenin.`:`${S.nick||'Oyuncu'} ile ${P.friend.nick} karşı karşıya!`};
+ mapRoles();enterPartyView();publish();
+}
+function mapRoles(){const me=B.f[P.myKey],other=B.f[P.myKey==='H'?'G':'H'];B.me=me;if(P.kind==='rakip'){B.foe=other;B.ally=null}else{B.foe=B.f.F;B.ally=other}}
+function enterPartyView(){
+ $('party').hidden=true;$('lobby').hidden=true;$('start').hidden=true;show('battle');
+ S.mode=P.mode;$('result').hidden=true;arena.classList.remove('exploring');P.visMatch=P.match;
+ if(P.mode==='3d')ensure3D(()=>{arena.classList.add('m3d');setParty3D();renderBattle()});
+ else{arena.classList.remove('m3d');setParty2D()}
+ renderBattle();
+}
+function setParty2D(){
+ $('fMe').className='fighter f-me';$('fFoe').className='fighter f-foe';$('fAlly').className='fighter f-ally';
+ $('fMe').innerHTML=dino(B.me.d,false);$('fFoe').innerHTML=dino(B.foe.d,true);
+ if(B.ally){$('fAlly').hidden=false;$('fAlly').innerHTML=dino(B.ally.d,false)}else $('fAlly').hidden=true;
+}
+const fnick=()=>P&&P.friend?P.friend.nick:'Arkadaşın';
+function renderParty(){
+ const fr=fnick();
+ $('hpMe').innerHTML=hpCard(B.me,'Sen');
+ $('hpFoe').innerHTML=hpCard(B.foe,P.kind==='rakip'?fr:'');
+ if(B.ally){$('hpAlly').hidden=false;$('hpAlly').innerHTML=hpCard(B.ally,fr)}else $('hpAlly').hidden=true;
+ const myTurn=B.turn===P.myKey&&!B.over&&!B.busy&&!P.waiting&&B.me.hp>0;
+ $('aAtk').disabled=$('aDef').disabled=!myTurn;$('aSp').disabled=!myTurn||B.me.cd>0;
+ const sp=SP[B.me.d.id];$('spInfo').textContent=B.me.cd>0?`${sp.n}: ${B.me.cd} tur sonra`:`${sp.n}: hazır!`;
+ const tt=B.over?'':B.turn===P.myKey?' Sıra sende!':B.turn==='F'?` ${B.f.F.d.name} saldırmaya hazırlanıyor...`:` Sıra ${fr} adlı oyuncuda.`;
+ $('log').textContent=B.log+tt;
+ if(!is3D()){$('fMe').classList.toggle('ko',B.me.hp<=0);$('fFoe').classList.toggle('ko',B.foe.hp<=0);if(B.ally)$('fAlly').classList.toggle('ko',B.ally.hp<=0)}
+ renderGoal();
+}
+function hostAct(key,k){
+ if(!B||!B.party||B.over||B.turn!==key||B.busy)return;
+ const x=B.f[key],t=P.kind==='rakip'?B.f[key==='H'?'G':'H']:B.f.F;if(x.hp<=0)return;
+ let txt;
+ if(k==='def')txt=defend(x);
+ else if(k==='sp'){if(x.cd>0)return;const sp=SP[x.d.id];if(!LOUD.includes(x.d.id))ev(['b',sp.n+'!']);txt=sp.f(x,t);x.cd=cdOf(x.d)}
+ else{const d=dealt(x,t,1);txt=d?`${x.d.name} ısırdı: ${d} hasar.`:`${x.d.name} ıskaladı!`}
+ if(key==='H')earnTurn();
+ const who=key==='H'?(S.nick||'Oyuncu'):fnick();
+ B.log=`${who}: ${txt}`;advance();
+}
+function partyCheck(){
+ const f=B.f;for(const k of ['H','G','F'])if(f[k]&&f[k].hp<0)f[k].hp=0;
+ if(P.kind==='rakip'){if(f.H.hp<=0)B.over='G';else if(f.G.hp<=0)B.over='H'}
+ else{if(f.F.hp<=0)B.over='team';else if(f.H.hp<=0&&f.G.hp<=0)B.over='foe'}
+ if(B.over){publish();partyFinish();return true}return false;
+}
+function advance(){
+ if(partyCheck())return;
+ const order=P.kind==='rakip'?['H','G']:['H','G','F'];let i=order.indexOf(B.turn);
+ for(let n=0;n<3;n++){i=(i+1)%order.length;const x=B.f[order[i]];if(x&&x.hp>0){B.turn=order[i];break}}
+ const x=B.f[B.turn];x.cd=Math.max(0,x.cd-1);B.log+=bleedTick(x);
+ if(partyCheck())return;
+ if(x.stun){x.stun=0;B.log+=` ${x.d.name} sersemledi, turunu kaçırdı!`;B.busy=true;publish();setTimeout(()=>{if(B&&B.party&&!B.over){B.busy=false;advance()}},1200);return}
+ if(B.turn==='F'){B.busy=true;publish();setTimeout(partyFoe,1000);return}
+ publish();
+}
+function partyFoe(){
+ if(!B||!B.party||B.over)return;B.busy=false;
+ const F=B.f.F,alive=['H','G'].map(k=>B.f[k]).filter(x=>x.hp>0),t=alive[Math.floor(Math.random()*alive.length)];
+ const r=botMove(F,t);
+ if(r.flee){B.over='fled';B.log=r.txt;publish();partyFinish();return}
+ B.log=r.txt;advance();
+}
+function serF(x){return x?{id:x.d.id,k:x.key,hp:x.hp,mx:x.max,m:x.atkM,cd:x.cd,df:x.def,dg:x.dodge,sn:x.stun,rf:x.reflect,bl:x.bleed?[x.bleed.n,x.bleed.v]:0,rg:x.rage||0}:null}
+function deF(o,key){if(!o||typeof o!=='object'||!by[o.id])return null;const n=v=>+v||0;return {d:by[o.id],key,hp:n(o.hp),max:n(o.mx)||by[o.id].hp,atkM:n(o.m)||1,cd:n(o.cd),def:n(o.df),dodge:n(o.dg),stun:n(o.sn),reflect:n(o.rf),bleed:Array.isArray(o.bl)?{n:n(o.bl[0]),v:n(o.bl[1])}:null,rage:n(o.rg)}}
+function publish(){
+ if(!P||P.role!=='host')return;P.n++;
+ const st={n:P.n,m:P.match,kind:P.kind,mode:P.mode,map:S.map,turn:B.turn,over:B.over,busy:B.busy?1:0,log:String(B.log).slice(-300),ev:EV.splice(0).slice(-14),f:{H:serF(B.f.H),G:serF(B.f.G),F:serF(B.f.F)}};
+ P.r.presence({st,cfg:cfg()}).catch(()=>{});renderBattle();
+}
+function guestApply(st){
+ if(!st||typeof st!=='object'||!(+st.n>P.seen))return;P.seen=+st.n;
+ const f=st.f||{},H=deF(f.H,'H'),G=deF(f.G,'G'),F=deF(f.F,'F');if(!H||!G)return;
+ P.kind=st.kind==='rakip'?'rakip':'dost';P.mode=st.mode==='3d'?'3d':'2d';
+ if(MAPS[st.map]&&st.map!==S.map){S.map=st.map;renderMaps();renderBg();if(T)buildWorld()}
+ const over=['H','G','team','foe','fled'].includes(st.over)?st.over:null;
+ B={party:true,f:{H,G,F:P.kind==='dost'?F:null},turn:['H','G','F'].includes(st.turn)?st.turn:'H',over,busy:!!st.busy,log:String(st.log||'').slice(0,300)};
+ if(P.kind==='dost'&&!B.f.F)return;
+ mapRoles();P.waiting=false;
+ if(+st.m!==P.visMatch){P.match=+st.m;enterPartyView()}
+ if(Array.isArray(st.ev))st.ev.slice(0,14).forEach(e=>{if(Array.isArray(e)&&typeof e[0]==='string')playEv(e)});
+ renderBattle();if(B.over)partyFinish();
+}
+function guestReq(k){
+ if(!B||B.over||B.turn!=='G'||P.waiting||B.me.hp<=0)return;if(k==='sp'&&B.me.cd>0)return;
+ P.reqN=Math.max(P.reqN,P.lastReq)+1;P.waiting=true;earnTurn();
+ P.r.presence({req:{n:P.reqN,k}}).catch(()=>{P.waiting=false});renderBattle();
+ setTimeout(()=>{if(P&&P.waiting){P.waiting=false;renderBattle()}},4000);
+}
+function partyFinish(){
+ if(!P||P.shown===P.match)return;P.shown=P.match;
+ const o=B.over,dost=P.kind==='dost';let won=false,r=0,title,text;
+ if(o==='left'){title='Parti bitti';text='Arkadaşın ayrıldı.'}
+ else{won=dost?(o==='team'||o==='fled'):o===P.myKey;
+  if(P.paid!==P.match){P.paid=P.match;r=won?(o==='fled'?Math.round(reward(B.f.F.d)/20)*10:reward(dost?B.f.F.d:B.foe.d)):50;S.points+=r;if(won&&o!=='fled')S.wins++;save();renderTop()}
+  title=dost?(o==='fled'?'Rakip kaçtı!':won?'Kazandınız!':'Kaybettiniz'):(won?'Kazandın!':'Kaybettin');
+  text=dost?(won?'Birlikte çok iyi savaştınız!':'Bir dahakine birlikte yenersiniz.'):(won?`${fnick()} adlı oyuncuyu yendin!`:`${fnick()} bu sefer kazandı.`)}
+ setTimeout(()=>{if(!P)return;const box=$('result');box.innerHTML='';const d=document.createElement('div');
+  const h=document.createElement('h2');h.textContent=title;d.appendChild(h);
+  if(r){const p=document.createElement('p');p.className='price';p.style.justifyContent='center';p.innerHTML=`+${fmt(r)} ${boneSvg}`;d.appendChild(p)}
+  const t=document.createElement('p');t.textContent=text;d.appendChild(t);
+  const row=document.createElement('div');row.className='row';
+  if(P.role==='host'&&o!=='left'){const b=document.createElement('button');b.className='btn b-go';b.textContent='Yeni maç';b.onclick=()=>{box.hidden=true;hostNewMatch()};row.appendChild(b)}
+  else if(o!=='left'){const w=document.createElement('p');w.textContent='Parti sahibi yeni maçı başlatabilir.';d.appendChild(w)}
+  const l=document.createElement('button');l.className='btn b-adm';l.textContent='Partiden çık';l.onclick=()=>partyLeave();row.appendChild(l);
+  d.appendChild(row);box.appendChild(d);box.hidden=false},900);
+}
+function partyLeave(quiet){
+ if(P){try{P.r.leave()}catch(e){}S.mode=P.prevMode;save()}P=null;
+ if(T){clearParty3D();for(const w of T.wild)w.g.visible=true}
+ $('fAlly').hidden=true;$('hpAlly').hidden=true;B=null;$('result').hidden=true;$('party').hidden=true;
+ $('pMain').hidden=false;$('pLobby').hidden=true;
+ if(!quiet&&S.started&&by[S.active])applyMode();
+}
+
+/* ---------- 3D ---------- */
+function ensure3D(cb){
+ if(window.THREE){try{if(!T)init3D();cb()}catch(e){fail3D()}return}
+ banner('3D yükleniyor...');
+ const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+ s.onload=()=>{try{init3D();cb()}catch(e){fail3D()}};s.onerror=fail3D;document.head.appendChild(s);
+}
+function applyMode(){
+ if(B&&B.party)return;
+ renderBattle();
+ if(S.mode!=='3d'){arena.classList.remove('m3d','exploring');if(S.started&&by[S.active]&&(!B||B.wild))newBattle();return}
+ ensure3D(()=>{arena.classList.add('m3d');if(S.started&&by[S.active])enterExplore()});
+}
+function fail3D(){S.mode='2d';if(P)P.mode='2d';save();arena.classList.remove('m3d','exploring');banner('3D açılamadı');if(B&&B.party)setParty2D();else if(S.started&&by[S.active])newBattle()}
+function init3D(){
+ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.shadowMap.enabled=true;
+ const scene=new THREE.Scene();
+ const cam=new THREE.PerspectiveCamera(65,2,.1,220);
+ const hemi=new THREE.HemisphereLight(0xffd0a0,0x2a0a05,.75);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xffe2c4,.85);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,far:80});scene.add(sun,sun.target);
+ const pl=new THREE.PointLight(0xff5a12,2,40);scene.add(pl);
+ T={R,scene,cam,hemi,sun,pl,world:null,wild:[],wildKey:'',P:{x:0,z:0,yaw:0},keys:new Set(),near:null,nearT:0,eye:2,speed:8,bob:0,
+  fx:[],t:0,shake:0,lunge:{me:0,foe:0,ally:0},hit:{me:0,foe:0,ally:0},koT:0,pw:null,pa:null,chase:null,last:performance.now()};
+ const ro3=new ResizeObserver(()=>{const w=arena.clientWidth,h=arena.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});ro3.observe(arena);
+ buildWorld();
+ requestAnimationFrame(loop3D);
+}
+function buildWorld(){
+ if(T.world)T.scene.remove(T.world);
+ const W=new THREE.Group();T.world=W;const m=MAPS[S.map];
+ T.scene.background=new THREE.Color(m.sky);T.scene.fog=new THREE.Fog(m.fog,30,110);
+ T.hemi.color.set(m.ht);T.hemi.groundColor.set(m.hb);T.hemi.intensity=m.hi;T.sun.intensity=m.si;T.pl.intensity=S.map==='volkan'?2:0;
+ let s=3;const r=()=>(s=s*16807%2147483647)/2147483647;
+ const spot=min=>{let x,z;do{x=(r()-.5)*180;z=(r()-.5)*180}while(Math.hypot(x,z)<min);return [x,z]};
+ const put=(geo,mat,x,y,z,shadow=true)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;W.add(o);return o};
+ const SM=c=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.9});
+ const gnd=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshStandardMaterial({color:m.ground,roughness:1}));gnd.rotation.x=-Math.PI/2;gnd.receiveShadow=true;W.add(gnd);
+ const strip=(col,w,z,a)=>{const l=new THREE.Mesh(new THREE.PlaneGeometry(260,w),new THREE.MeshBasicMaterial({color:col}));l.rotation.x=-Math.PI/2;l.rotation.z=a;l.position.set(0,.04,z);W.add(l)};
+ const rockM=SM(S.map==='kanyon'?0x9a5a2e:S.map==='orman'?0x6b6a5a:0x3a2a24);
+ for(let i=0;i<50;i++){const [x,z]=spot(8);const k=put(new THREE.DodecahedronGeometry(.4+r()*1.2),rockM,x,.3,z);k.rotation.set(r()*3,r()*3,0)}
+ if(S.map==='volkan'){
+  const vm=SM(0x241210),lm=new THREE.MeshBasicMaterial({color:0xff5a12});
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2+r()*.4,d=85+r()*20,h=22+r()*16,rr=14+r()*8;put(new THREE.ConeGeometry(rr,h,8),vm,Math.cos(a)*d,h/2,Math.sin(a)*d,false);put(new THREE.ConeGeometry(rr*.2,h*.15,8),lm,Math.cos(a)*d,h*.95,Math.sin(a)*d,false)}
+  for(let i=0;i<3;i++)strip(0xff6a1a,3+r()*3,(r()-.5)*120,r()*Math.PI);
+ }else if(S.map==='orman'){
+  const trunk=SM(0x5a3a22),greens=[SM(0x2f6a38),SM(0x3a7d40),SM(0x24582c)];
+  for(let i=0;i<150;i++){const [x,z]=spot(9);const gm=greens[i%3],h=1+r()*.6;
+   put(new THREE.CylinderGeometry(.35*h,.5*h,4*h,6),trunk,x,2*h,z);
+   if(i%3){put(new THREE.ConeGeometry(2.6*h,5*h,7),gm,x,5.6*h,z);put(new THREE.ConeGeometry(1.9*h,3.6*h,7),gm,x,8.2*h,z)}
+   else put(new THREE.DodecahedronGeometry(3*h),gm,x,6*h,z)}
+  for(let i=0;i<10;i++){const a=i/10*Math.PI*2,d=105;const hill=put(new THREE.SphereGeometry(30,10,8),greens[i%3],Math.cos(a)*d,-8,Math.sin(a)*d,false);hill.scale.y=.6}
+  strip(0x3a9fd0,6,28,.25);
+ }else{
+  const mm=[SM(0xa8502a),SM(0xb8603a),SM(0x8f3d1f)],band=SM(0xd0804a);
+  for(let i=0;i<26;i++){const [x,z]=spot(28);const w=8+r()*12,h=10+r()*20;
+   put(new THREE.CylinderGeometry(w*.5,w*.62,h,7),mm[i%3],x,h/2,z);put(new THREE.CylinderGeometry(w*.55,w*.57,h*.08,7),band,x,h*.55,z)}
+  strip(0xb8743e,5,-22,.4);
+ }
+ T.scene.add(W);
+}
+function eyeH(d){const h={th:2.4+(d.neck||0)*1.5,ce:1.9,st:1.4,an:1.4,sa:d.id==='brachio'?5.4:3.3}[d.t]*d.sz;return Math.max(1.2,h)}
+function spawnWild(){
+ const pool=foePool().slice(0,7),d=pool[Math.floor(Math.random()*pool.length)];
+ const g=build3D(d),a=Math.random()*Math.PI*2,dist=22+Math.random()*48;
+ const x=Math.max(-85,Math.min(85,T.P.x+Math.cos(a)*dist)),z=Math.max(-85,Math.min(85,T.P.z+Math.sin(a)*dist));
+ g.position.set(x,0,z);g.rotation.y=Math.random()*6;T.scene.add(g);
+ T.wild.push({d,g,tx:x,tz:z,t:0,busy:false});
+}
+function spawnAll(){for(const w of T.wild)T.scene.remove(w.g);T.wild=[];T.P={x:0,z:0,yaw:0};for(let i=0;i<9;i++)spawnWild();T.wildKey=S.active+'|'+S.map}
+function enterExplore(){
+ if(!T||!S.active)return;
+ if(T.wildKey!==S.active+'|'+S.map)spawnAll();
+ for(const w of T.wild)w.g.visible=true;
+ B=null;T.koT=0;T.keys.clear();T.near=null;$('near').hidden=true;
+ const me=by[S.active];T.eye=eyeH(me);T.speed=7+me.sz*4;
+ arena.classList.add('exploring');$('result').hidden=true;renderBattle();
+}
+function startFight(w,attacked){
+ const me=by[S.active],P0=T.P;
+ B={me:mk(me,'me'),foe:mk(w.d,'foe',true),busy:false,over:false,wild:w,log:attacked?`${w.d.name} sana saldırdı! Kazanırsan +${fmt(rew(w.d))} puan.`:`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rew(w.d))} puan.`};
+ w.busy=true;T.keys.clear();T.near=null;$('near').hidden=true;T.chase=null;
+ if(attacked){P0.yaw=Math.atan2(w.g.position.z-P0.z,w.g.position.x-P0.x);banner('SALDIRI!')}
+ const D=w.g.userData.reach+3+me.sz*1.5;
+ const ex=P0.x+Math.cos(P0.yaw)*D,ez=P0.z+Math.sin(P0.yaw)*D;
+ w.g.position.set(ex,0,ez);w.bx=ex;w.bz=ez;w.g.rotation.y=Math.atan2(-(P0.z-ez),P0.x-ex);
+ T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.koT=0;w.g.rotation.x=0;
+ arena.classList.remove('exploring');renderBattle();
+}
+function endFight(win){
+ const w=B.wild,P0=T.P;
+ if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w);spawnWild()}
+ else{w.busy=false;w.g.rotation.x=0;P0.x-=Math.cos(P0.yaw)*10;P0.z-=Math.sin(P0.yaw)*10;w.g.position.x+=Math.cos(P0.yaw)*12;w.g.position.z+=Math.sin(P0.yaw)*12}
+ enterExplore();
+}
+function clearParty3D(){if(!T)return;if(T.pw)T.scene.remove(T.pw.g);if(T.pa)T.scene.remove(T.pa.g);T.pw=T.pa=null}
+function setParty3D(){
+ for(const w of T.wild)w.g.visible=false;clearParty3D();
+ T.P={x:0,z:0,yaw:0};T.eye=eyeH(B.me.d);T.koT=0;T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};
+ const g=build3D(B.foe.d),D=g.userData.reach+3+B.me.d.sz*1.5+(B.ally?1.5:0);
+ g.position.set(D,0,0);g.rotation.y=Math.PI;T.scene.add(g);T.pw={d:B.foe.d,g,bx:D,bz:0};
+ if(B.ally){const a=build3D(B.ally.d),ax=.5,az=2.8+a.userData.s*1.4;a.position.set(ax,0,az);a.rotation.y=Math.atan2(az,D-ax);T.scene.add(a);T.pa={d:B.ally.d,g:a,bx:ax,bz:az}}
+}
+function build3D(d){
+ const g=new THREE.Group();g.rotation.order='YZX';
+ const M=(c,e)=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.75,emissive:e||0x000000,emissiveIntensity:e?.9:0});
+ const mc=M(d.c),md=M(d.d),ma=M(d.a,d.glow?d.a:0),mb=M(d.b),mw=M('#fff3d6'),mk2=M('#160800');
+ const Sg=new THREE.SphereGeometry(1,16,12),Cg=new THREE.CylinderGeometry(1,1,1,10),Kg=new THREE.ConeGeometry(1,1,10),Bg=new THREE.BoxGeometry(1,1,1);
+ const add=(geo,mat,p,s,r)=>{const m=new THREE.Mesh(geo,mat);m.position.set(...p);m.scale.set(...s);if(r)m.rotation.set(...r);m.castShadow=true;g.add(m);return m};
+ const limb=(mat,a,b,r1,r2,z=0)=>{const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,len,8),mat);m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,z);m.rotation.z=Math.atan2(dy,dx)-Math.PI/2;m.castShadow=true;g.add(m);return m};
+ const cone=(mat,p,h,r,rz,rx=0)=>add(Kg,mat,p,[r,h,r],[rx,0,rz]);
+ const eyes=(x,y,zr)=>{for(const z of [zr,-zr]){add(Sg,d.glow?M('#ff3b1a','#ff3b1a'):mw,[x,y,z],[.1,.1,.07]);if(!d.glow)add(Sg,mk2,[x+.04,y,z*1.08],[.05,.05,.04])}};
+ let reach=2.5,hh=1.6;
+ if(d.t==='th'){
+  add(Sg,mc,[0,1.7,0],[1.3,.75,.65]);add(Sg,mb,[.15,1.5,0],[1.1,.55,.58]);
+  cone(mc,[-2.1,1.8,0],2.6,.5,Math.PI/2+.08);
+  for(const x of [-.5,0,.5])add(Sg,ma,[x,2.38,0],[.18,.08,.5]);
+  const hx=1.15+d.neck*.7,hy=2.2+d.neck*1.5,L=d.L/17,H=d.H/20;
+  limb(mc,[.8,1.9],[hx,hy],.42,.3);
+  add(Bg,mc,[hx+L/2-.2,hy,0],[L,H,H*.85]);
+  add(Bg,md,[hx+L/2-.15,hy-H*.5,0],[L*.92,H*.28,H*.72]);
+  if(d.teeth)add(Bg,mw,[hx+L/2,hy-H*.33,0],[L*.8,H*.1,H*.76]);
+  eyes(hx+L*.12,hy+H*.22,H*.43);
+  if(d.sail)add(Sg,ma,[-.2,2.5,0],[1.4,1.2,.06]);
+  if(d.crest)limb(ma,[hx,hy+H*.4],[hx-1.4,hy+H*.4+.7],.1,.08);
+  if(d.bull)for(const z of [.2,-.2])cone(mw,[hx+L*.05,hy+H*.6+.15,z],.45,.09,.5,z>0?.4:-.4);
+  if(d.brow)for(const z of [.18,-.18])cone(ma,[hx+L*.1,hy+H*.55,z],.25,.07,0);
+  if(d.wings)for(const z of [.75,-.75])add(Bg,ma,[.4,2.0,z],[1.5,.04,.8],[z>0?.3:-.3,0,.2]);
+  if(d.spk)for(let i=0;i<6;i++)cone(ma,[-1.2+i*.45,2.3+Math.sin(i/5*Math.PI)*.25,0],.7,.15,0);
+  const ar=d.arms/10;
+  for(const z of [.4,-.4])limb(md,[.95,1.6],[1.15+ar,1.25],.08+ar*.05,.06,z);
+  for(const z of [.35,-.35]){const mt=z>0?mc:md;add(Sg,mt,[.05,1.35,z],[.42,.6,.28]);limb(mt,[.1,1.0],[-.05,.15],.16,.11,z);add(Bg,mt,[.15,.08,z],[.55,.15,.26])}
+  reach=hx+L;hh=hy;
+ }else{
+  const an=d.t==='an',sa=d.t==='sa',st=d.t==='st',ce=d.t==='ce';
+  const by_=an?1.15:1.6,bx=an?1.8:1.7,bsy=an?.62:st?1.0:.9,bz=an?1:.85;
+  add(Sg,mc,[0,by_,0],[bx,bsy,bz]);add(Sg,mb,[0,by_-.25,0],[bx*.9,bsy*.7,bz*.92]);
+  for(const x of [-1,1])for(const z of [.5,-.5]){const len=an?.8:(d.id==='brachio'&&x>0?1.9:1.25);add(Cg,z>0?mc:md,[x,len/2,z*(an?1.3:1)],[.28,len,.28])}
+  const tl=sa?3.8:an?2.0:st?2.4:1.8,tx=-(bx-.4)-tl/2;
+  cone(mc,[tx,by_+.1,0],tl,sa?.5:.4,Math.PI/2+.12);
+  const tip=-(bx-.4)-tl;
+  if(ce){add(Bg,mc,[2.0,1.45,0],[1.0,.65,.7]);cone(md,[2.6,1.4,0],.4,.22,-Math.PI/2);
+   add(Cg,ma,[1.45,1.95,0],[1.05,.1,1.05],[0,0,Math.PI/2-.45]);
+   for(const z of [.25,-.25])cone(mw,[2.25,2.05,z],1.0,.1,-1.0);cone(mw,[2.45,1.85,0],.35,.08,-.4);eyes(2.15,1.65,.36);reach=2.8;hh=1.6}
+  if(st){for(let i=0;i<7;i++){const x=-1.4+i*.47,y=by_+bsy*Math.sqrt(Math.max(0,1-(x/bx)**2)),s=.35+.25*Math.sin((i+.5)/7*Math.PI);add(Bg,i%2?ma:md,[x,y+.12,i%2?.08:-.08],[s,s,.05],[0,0,Math.PI/4])}
+   for(let j=0;j<4;j++)cone(mw,[tip+.4+(j>>1)*.4,by_+.2,j%2?.2:-.2],.7,.06,0,j%2?.7:-.7);
+   limb(mc,[1.4,1.5],[2.2,.95],.3,.2);add(Sg,mc,[2.4,.9,0],[.45,.28,.28]);eyes(2.6,.98,.22);reach=2.9;hh=1.4}
+  if(an){for(let i=0;i<7;i++)for(const r of [-.5,0,.5])add(Sg,ma,[-1.3+i*.43,by_+.52-Math.abs(r)*.25,r],[.14,.1,.14]);
+   for(let i=0;i<6;i++)for(const z of [1,-1])cone(mw,[-1.2+i*.48,by_-.05,z*1.02],.45,.1,0,z>0?Math.PI/2:-Math.PI/2);
+   add(Sg,ma,[tip+.1,by_+.05,0],[.45,.35,.5]);add(Bg,mc,[2.0,.95,0],[.8,.5,.75]);eyes(2.25,1.05,.38);reach=2.5;hh=1.1}
+  if(sa){const br=d.id==='brachio',hx=br?2.6:3.4,hy=br?5.2:3.0;limb(mc,[1.2,2.0],[hx,hy],.55,.25);
+   add(Sg,mc,[hx+.3,hy+.05,0],[.5,.3,.32]);if(br)add(Sg,mc,[hx+.15,hy+.3,0],[.25,.25,.22]);eyes(hx+.4,hy+.15,.26);reach=hx+.8;hh=hy}
+ }
+ g.scale.setScalar(d.sz);Object.assign(g.userData,{s:d.sz,reach:reach*d.sz,hh:hh*d.sz});return g;
+}
+function posOf(side){
+ if(side==='me')return [T.P.x+Math.cos(T.P.yaw)*1.5,0,T.P.z+Math.sin(T.P.yaw)*1.5];
+ const w=side==='ally'?T.pa:(B&&B.party?T.pw:B&&B.wild);if(!w)return null;return [w.g.position.x,0,w.g.position.z]}
+function fx3D(kind,side){
+ const p=posOf(side);if(!p)return;const [px,,pz]=p;
+ if(kind==='spikes'){const m=new THREE.MeshStandardMaterial({color:0xe8dcc0,flatShading:true});
+  for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=1.6+Math.random()*2;const s=new THREE.Mesh(new THREE.ConeGeometry(.3,2.4+Math.random()*1.4,6),m);s.position.set(px+Math.cos(a)*r,0,pz+Math.sin(a)*r);s.scale.y=.01;s.castShadow=true;T.scene.add(s);T.fx.push({m:s,k:'spike',t:-i*.04,life:1.8})}}
+ if(kind==='rocks'){const m=new THREE.MeshStandardMaterial({color:0x4a3a34,flatShading:true,emissive:0x5a1a00,emissiveIntensity:.6});
+  for(let i=0;i<7;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.7+Math.random()*.8),m);r.position.set(px+(Math.random()-.5)*5,14+i*2.4,pz+(Math.random()-.5)*4);r.castShadow=true;T.scene.add(r);T.fx.push({m:r,k:'rock',vy:0,t:0,life:3})}}
+}
+const angD=(a,b)=>{let d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d};
+function setNear(w){if(T.near===w)return;T.near=w;const n=$('near');if(w){n.hidden=false;n.innerHTML=`Savaş! (F)<small>${w.d.name} · +${fmt(rew(w.d))} puan</small>`}else n.hidden=true}
+function setTip(c){if(T.chase===c)return;T.chase=c;const t=$('tip');t.classList.toggle('warn',!!c);t.textContent=c?`Dikkat! ${c.d.name} seni kovalıyor! Kaç ya da savaş!`:'Yürü: W A S D ya da oklar · Bak: fareyle sürükle'}
+function animFoe(w,koFoe,dt,P0,towardX,towardZ,key){
+ const e=w.g;let dx=w.bx-towardX,dz=w.bz-towardZ;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
+ const lf=T.lunge[key],back=Math.sin(lf*Math.PI)*1.8;T.lunge[key]=Math.max(0,lf-dt*3.5);
+ const h=T.hit[key],jit=h>0?Math.sin(h*40)*.18*h:0;T.hit[key]=Math.max(0,h-dt*2.5);
+ e.position.set(w.bx-dx*back-dz*jit,0,w.bz-dz*back+dx*jit);
+ const s=e.userData.s;e.scale.set(s,s*(1+Math.sin(T.t*3+(key==='ally'?1:0))*.02),s);
+ e.rotation.x+=((koFoe?1.45:0)-e.rotation.x)*Math.min(1,dt*4);
+}
+function loop3D(now){
+ requestAnimationFrame(loop3D);
+ if(!T||!arena.classList.contains('m3d')||tab!=='battle'){if(T)T.last=now;return}
+ const dt=Math.min(.05,(now-T.last)/1000);T.last=now;T.t+=dt;
+ const P0=T.P,cam=T.cam,meD=by[S.active];
+ let chaser=null;
+ for(const w of T.wild){if(w.busy||!w.g.visible)continue;const g=w.g;
+  const pdx=P0.x-g.position.x,pdz=P0.z-g.position.z,pd=Math.hypot(pdx,pdz)||1;
+  let tx,tz,sp;
+  if(S.real&&!B&&meD&&isCarn(w.d)&&pd<24){tx=P0.x;tz=P0.z;sp=4+w.d.sz*3;chaser=w;if(pd-g.userData.reach<2.2){startFight(w,true);break}}
+  else if(S.real&&!B&&meD&&!isCarn(w.d)&&w.d.t!=='sa'&&pd<14&&power(w.d)<power(meD)*1.3){tx=Math.max(-85,Math.min(85,g.position.x-pdx/pd*20));tz=Math.max(-85,Math.min(85,g.position.z-pdz/pd*20));sp=3.2+w.d.sz}
+  else{w.t-=dt;if(w.t<=0){w.tx=Math.max(-85,Math.min(85,g.position.x+(Math.random()-.5)*30));w.tz=Math.max(-85,Math.min(85,g.position.z+(Math.random()-.5)*30));w.t=4+Math.random()*5}tx=w.tx;tz=w.tz;sp=w.d.t==='sa'?1.3:2.4}
+  const dx=tx-g.position.x,dz=tz-g.position.z,dist=Math.hypot(dx,dz);
+  if(dist>.6){const st=sp*dt;g.position.x+=dx/dist*st;g.position.z+=dz/dist*st;g.rotation.y+=angD(Math.atan2(-dz,dx),g.rotation.y)*Math.min(1,dt*3);g.position.y=Math.abs(Math.sin(T.t*6+w.tx))*.08}
+  const s=g.userData.s;g.scale.set(s,s*(1+Math.sin(T.t*3+w.tz)*.02),s)}
+ if(!B){
+  setTip(chaser);
+  const k=T.keys;if(k.has('l'))P0.yaw-=1.9*dt;if(k.has('r'))P0.yaw+=1.9*dt;
+  const mv=(k.has('u')?1:0)-(k.has('d')?.6:0);
+  if(mv){P0.x=Math.max(-88,Math.min(88,P0.x+Math.cos(P0.yaw)*T.speed*dt*mv));P0.z=Math.max(-88,Math.min(88,P0.z+Math.sin(P0.yaw)*T.speed*dt*mv));T.bob+=dt*9}
+  const ey=T.eye+(mv?Math.sin(T.bob)*.08:0);
+  cam.position.set(P0.x,ey,P0.z);cam.lookAt(P0.x+Math.cos(P0.yaw)*10,ey-1.3,P0.z+Math.sin(P0.yaw)*10);
+  T.nearT-=dt;if(T.nearT<=0){T.nearT=.2;let best=null,bd=1e9;for(const w of T.wild){if(!w.g.visible)continue;const d=Math.hypot(w.g.position.x-P0.x,w.g.position.z-P0.z)-w.g.userData.reach;if(d<bd){bd=d;best=w}}setNear(bd<7?best:null)}
+ }else{
+  setTip(null);
+  const w=B.party?T.pw:B.wild;
+  if(w){
+   let dx=w.bx-P0.x,dz=w.bz-P0.z;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
+   const l=T.lunge.me,fwd=Math.sin(l*Math.PI)*2.2;T.lunge.me=Math.max(0,l-dt*3.5);T.hit.me=Math.max(0,T.hit.me-dt*2.5);
+   let ey=T.eye,roll=0;
+   if(B.me&&B.me.hp<=0){T.koT=Math.min(1,T.koT+dt*1.5);ey=T.eye*(1-T.koT*.65);roll=T.koT*.6}
+   cam.position.set(P0.x+dx*fwd,ey,P0.z+dz*fwd);
+   cam.lookAt(w.bx,Math.max(1,Math.min(ey,w.g.userData.hh*.8)),w.bz);if(roll)cam.rotateZ(roll);
+   animFoe(w,B.foe&&B.foe.hp<=0,dt,P0,P0.x,P0.z,'foe');
+   if(B.party&&T.pa){const a=T.pa;const ex=w.bx,ez=w.bz;let ax=a.bx-ex,az=a.bz-ez;
+    animFoe(a,B.ally&&B.ally.hp<=0,dt,P0,ex,ez,'ally')}
+  }
+ }
+ if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.y+=(Math.random()-.5)*T.shake*.6;T.shake*=.92}
+ T.sun.position.set(P0.x-12,24,P0.z+14);T.sun.target.position.set(P0.x,0,P0.z);T.pl.position.set(P0.x,3,P0.z-8);
+ T.fx=T.fx.filter(f=>{f.t+=dt;
+  if(f.k==='spike'){if(f.t>0)f.m.scale.y=f.t<.25?Math.max(.01,f.t/.25):f.t>f.life-.3?Math.max(.01,(f.life-f.t)/.3):1;f.m.position.y=f.m.scale.y*1.2}
+  if(f.k==='rock'&&f.m.position.y>.7){f.vy-=28*dt;f.m.position.y+=f.vy*dt;f.m.rotation.x+=dt*4;f.m.rotation.z+=dt*3;if(f.m.position.y<=.7){f.m.position.y=.7;T.shake=Math.max(T.shake,.6)}}
+  if(f.t>f.life){T.scene.remove(f.m);return false}return true});
+ T.R.render(T.scene,cam);
+}
+
+/* ---------- boot ---------- */
+function start(data){
+ if(data&&data.S)S=Object.assign(S,data.S);else{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.started)S=Object.assign(S,v)}catch(e){}}
+ if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';
+ renderTop();renderMaps();renderOpts();renderBg();
+ if(S.started&&by[S.active]&&S.mode!=='3d')newBattle();else renderBattle();
+ $('lobby').hidden=false;
+}
+start({});
+}
+</script>
+
+</body>
+</html>
