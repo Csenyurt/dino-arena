@@ -308,7 +308,7 @@ const DINOS=[
  {id:'spino',name:'Spinosaurus',t:'th',hp:260,atk:36,price:17000,len:'14 m',sz:1.25,fact:'Sırtında yelken vardı, suda balık avlardı.',c:'#3f6f7a',d:'#284a52',b:'#cfe0d8',a:'#d9773a',neck:.4,L:46,H:11,teeth:1,arms:5,sail:1},
  {id:'brachio',name:'Brachiosaurus',t:'sa',hp:320,atk:26,price:18000,len:'22 m',sz:.8,fact:'Zürafa gibi uzun boyunlu bir devdi.',c:'#7a8f9e',d:'#506270',b:'#d8e0e4',a:'#3e4c58',hx:190,hy:16},
  {id:'bronto',name:'Brontosaurus',t:'sa',hp:420,atk:42,price:50000,len:'22 m',sz:.9,fact:'Adı "gök gürültüsü kertenkelesi" demek. Yürürken yer sallanırdı.',c:'#8a6f5a',d:'#5c4636',b:'#e2d2c0',a:'#4a3628',hx:200,hy:52},
- {id:'kiyamet',name:'Kıyamet Rex',t:'th',hp:540,atk:54,price:0,secret:1,len:'20 m',sz:1.45,fact:'Gizli canavar! Lavdan doğdu, sırtı yanan dikenlerle dolu.',c:'#2a1d1d',d:'#170e0e',b:'#4a2a22',a:'#ff5a12',neck:.35,L:44,H:19,teeth:1,arms:5,bull:1,spk:1,glow:1}
+ {id:'kiyamet',name:'Kıyamet Rex',t:'th',hp:540,atk:80,price:0,secret:1,len:'20 m',sz:1.45,fact:'Gizli canavar! Lavdan doğdu, sırtı yanan dikenlerle dolu.',c:'#2a1d1d',d:'#170e0e',b:'#4a2a22',a:'#ff5a12',neck:.35,L:44,H:19,teeth:1,arms:5,bull:1,spk:1,glow:1}
 ];
 const MAPS={
  volkan:{n:'Volkan Adası',sky:0x1a0806,fog:0x2a0c06,ground:0x2a160f,ht:0xffd0a0,hb:0x2a0a05,hi:.75,si:.85},
@@ -600,7 +600,7 @@ function finish(win,fled){
 
 /* ---------- cards & tabs ---------- */
 function statRow(l,v,max){return `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><b>${v}</b></div>`}
-function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,54)}${btn}</div>`}
+function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,80)}${btn}</div>`}
 function renderShop(){
  $('shopGrid').innerHTML=DINOS.filter(d=>d.price>0).sort((a,b)=>a.price-b.price).map(d=>{const own=S.owned.includes(d.id),can=S.points>=d.price;
   return cardHtml(d,`<div class="price">${fmt(d.price)} ${boneSvg}</div><button class="btn b-go" data-buy="${d.id}" ${own||!can?'disabled':''}>${own?'Bu sende var':can?'Satın al':`${fmt(d.price-S.points)} puan daha lazım`}</button>`)}).join('');
