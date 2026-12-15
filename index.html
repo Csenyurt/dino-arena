@@ -55,6 +55,12 @@ h1{font:400 clamp(32px,5vw,48px)/1 "Lilita One",Impact,sans-serif;margin:0;color
 .pad button:active{background:var(--lava);color:#2a0d00}
 .pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
 #near{position:absolute;right:14px;bottom:14px;z-index:5;max-width:52%}
+.b-view{display:none;position:absolute;right:12px;top:12px;z-index:6;min-height:44px;padding:8px 14px;border-radius:999px;background:rgba(22,13,10,.85);border:2px solid var(--line);font-weight:900;font-size:14px;color:var(--ink)}
+.m3d .b-view{display:block}
+.m3d:not(.exploring) .b-view{top:auto;bottom:40px;right:50%;transform:translateX(50%)}
+.ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;background:var(--panel);border:3px solid var(--gold);border-radius:20px;padding:16px 20px;text-align:center;width:min(92%,440px)}
+.ask p{margin:0 0 12px;font-size:18px;font-weight:800}
+.ask .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(232,64,42,.85);opacity:0;z-index:4;transition:opacity .5s}
 .hurt.on{opacity:1;transition:none}
 .fighter{position:absolute;bottom:5%;width:44%;aspect-ratio:220/150;transition:transform .25s}
@@ -152,7 +158,7 @@ h1{font:400 clamp(32px,5vw,48px)/1 "Lilita One",Impact,sans-serif;margin:0;color
 .people .wait{color:var(--mute);font-weight:700}
 .foot{margin-top:28px;text-align:center}
 .foot button{background:transparent;color:var(--mute);text-decoration:underline;font-size:14px}
-@media(max-width:600px){.hp{width:47%;padding:6px 8px}.hp .nm{font-size:16px}.btn{font-size:16px;padding:10px 6px}.btn small{font-size:12px}.fighter{width:48%}.f-me{left:0}.f-foe{right:0}.f-ally{width:34%;left:18%}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}.tip{font-size:12px}.lobby .menu{grid-template-columns:1fr}}
+@media(max-width:600px){.m3d.exploring .b-view{top:auto;bottom:92px;right:14px}.hp{width:47%;padding:6px 8px}.hp .nm{font-size:16px}.btn{font-size:16px;padding:10px 6px}.btn small{font-size:12px}.fighter{width:48%}.f-me{left:0}.f-foe{right:0}.f-ally{width:34%;left:18%}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}.tip{font-size:12px}.lobby .menu{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.hit,.dmg,.quake,.banner,.rock,.spk path,.plus.go{animation:none!important}}
 </style>
 </head>
@@ -196,6 +202,8 @@ h1{font:400 clamp(32px,5vw,48px)/1 "Lilita One",Impact,sans-serif;margin:0;color
         <button class="btn b-go" id="near" hidden></button>
       </div>
       <div class="hurt" id="hurt"></div>
+      <button class="b-view" id="viewBtn">Arkadan gör (V)</button>
+      <div class="ask" id="ask" hidden><p id="askTxt"></p><div class="row"><button class="btn b-go" id="askYes">Evet</button><button class="btn b-adm" id="askNo">Hayır</button></div></div>
       <div class="result" id="result" hidden></div>
     </div>
     <div class="log" id="log" aria-live="polite"></div>
@@ -451,7 +459,7 @@ const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
 
 /* ---------- state ---------- */
-let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:''};
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp'};
 const KEY='dino-arena-v1';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let B=null,tab='battle',T=null,P=null,EV=[];
@@ -479,7 +487,7 @@ function newBattle(){
  renderBattle();
 }
 function nextFight(){
- if(P){P.r.presence({dino:S.active}).catch(()=>{});renderPartyLobby();return}
+ if(P){P.r.presence({dino:S.active}).catch(()=>{});renderPartyLobby();if(P.mode==='3d'&&T&&!B&&arena.classList.contains('m3d'))enterExplore();return}
  if(S.mode==='3d'){if(T)enterExplore();else applyMode()}else newBattle()}
 function hpCard(x,label){const pct=Math.max(0,x.hp/x.max*100);const tg=[x.stun?'Sersem':'',x.dodge?'Kaçacak':'',x.def?'Kalkan':'',x.reflect?'Yansıtıyor':'',x.bleed&&x.bleed.n?'Kanıyor':'',x.rage?'Öfkeli':''].filter(Boolean).join(' · ');
  return `<div class="nm">${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}<span>Güç ${Math.round(x.d.atk*(x.atkM||1))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${Math.max(0,x.hp)} / ${x.max}</div><div class="tags">${tg}</div>`}
@@ -650,7 +658,8 @@ const KM={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'
 const blocked=e=>e.target.closest('input')||!$('lobby').hidden||!$('start').hidden||!$('admin').hidden||!$('party').hidden||tab!=='battle';
 document.addEventListener('keydown',e=>{
  if(blocked(e))return;const k=e.key.toLowerCase();
- if(is3D()&&!B){if(KM[k]){T.keys.add(KM[k]);e.preventDefault()}if((k==='f'||k===' '||k==='enter')&&T.near){e.preventDefault();startFight(T.near)}return}
+ if(is3D()&&k==='v'){toggleView();return}
+ if(is3D()&&!B){if(KM[k]){T.keys.add(KM[k]);e.preventDefault()}if((k==='f'||k===' '||k==='enter')&&T.near){e.preventDefault();nearAct()}return}
  if(k==='e')act('sp');else if(k==='a')act('atk');else if(k==='s')act('def');
 });
 document.addEventListener('keyup',e=>{if(T){const k=KM[e.key.toLowerCase()];if(k)T.keys.delete(k)}});
@@ -659,12 +668,14 @@ document.querySelectorAll('#pad button').forEach(b=>{
  const on=e=>{e.preventDefault();if(T)T.keys.add(b.dataset.k)},off=()=>{if(T)T.keys.delete(b.dataset.k)};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('contextmenu',e=>e.preventDefault());
 });
-$('near').onclick=()=>{if(T&&T.near)startFight(T.near)};
+$('near').onclick=()=>nearAct();
+$('viewBtn').onclick=()=>toggleView();
 let drag=null;const cv=$('c3d');
-cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(drag===null||!T||B)return;T.P.yaw+=(e.clientX-drag)*.006;drag=e.clientX});
-cv.addEventListener('pointerup',()=>{drag=null});cv.addEventListener('pointercancel',()=>{drag=null});
-
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};if(T)T.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag||!T)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+ if(S.view==='tp'){T.oy-=dx*.008;T.op=Math.max(.05,Math.min(1.3,T.op+dy*.006))}else if(!B)T.P.yaw+=dx*.006});
+const dragEnd=()=>{drag=null;if(T)T.drag=0};cv.addEventListener('pointerup',dragEnd);cv.addEventListener('pointercancel',dragEnd);
+cv.addEventListener('wheel',e=>{if(!T||S.view!=='tp')return;e.preventDefault();T.oz=Math.max(.5,Math.min(2.2,T.oz*(e.deltaY>0?1.1:.9)))},{passive:false});
 
 /* ---------- party connection (own server, WebSocket) ---------- */
 function wsRoom(){return {join(name){return new Promise((res,rej)=>{
@@ -698,7 +709,7 @@ $('pClose').onclick=()=>{$('party').hidden=true};
 $('pCreate').onclick=()=>{let c='';for(let i=0;i<5;i++)c+=CODECH[Math.floor(Math.random()*CODECH.length)];partyEnter(c,'host')};
 $('pJoin').onclick=()=>{const c=$('pCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('pMsg0').textContent='Parti kodunu yaz.';return}partyEnter(c,'guest')};
 $('pLeave').onclick=()=>partyLeave();
-$('pStart').onclick=()=>hostNewMatch();
+$('pStart').addEventListener('click',()=>{if(!P)return;if(P.role==='guest'){if(P.mode==='3d'&&P.exSeen)enterPartyExplore();return}if(P.mode==='3d')hostExplore();else hostStartMatch(P.kind,null,0)});
 function openParty(){$('party').hidden=false;$('nick').value=S.nick||'';$('pMain').hidden=!!P;$('pLobby').hidden=!P;$('pMsg0').textContent='';renderPartyLobby()}
 async function partyEnter(code,role){
  if(!S.started||!by[S.active]){$('pMsg0').textContent='Önce bir başlangıç dinozoru seçmelisin.';return}
@@ -706,7 +717,7 @@ async function partyEnter(code,role){
  $('pMsg0').textContent='Bağlanıyor...';
  const room=wsRoom();
  let r;try{r=await room.join('dino-'+code.toLowerCase())}catch(e){$('pMsg0').textContent='Partiye bağlanılamadı. Biraz sonra tekrar dene.';return}
- P={r,code,role,myKey:role==='host'?'H':'G',kind:'dost',mode:S.mode==='3d'?'3d':'2d',prevMode:S.mode,n:0,seen:0,reqN:0,lastReq:0,match:0,visMatch:-1,friend:null,had:false,paid:-1,shown:-1,waiting:false};
+ P={r,code,role,myKey:role==='host'?'H':'G',kind:'dost',mode:S.mode==='3d'?'3d':'2d',prevMode:S.mode,n:0,seen:0,reqN:0,lastReq:0,match:0,visMatch:-1,friend:null,had:false,paid:-1,shown:-1,waiting:false,ph:'',fs:null,frPeer:null,askSeen:0,ansSeen:0,killSeen:0,lastBw:0,exSeen:0,ex:0,asking:null};
  r.presence({role,nick,dino:S.active,cfg:role==='host'?cfg():null}).catch(()=>{});
  r.onPeers(onPartyPeers,()=>partyLost());
  $('pMain').hidden=true;$('pLobby').hidden=false;renderPartyLobby();
@@ -717,9 +728,23 @@ function onPartyPeers(ch){
  if(!P)return;
  const fr=ch.peers.find(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest')&&p.presence.role!==P.role)||null;
  if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null};
-  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def'].includes(q.k))hostAct('G',q.k)}}
-  else{const c=pr.cfg;if(c&&typeof c==='object'){P.kind=c.kind==='rakip'?'rakip':'dost';P.mode=c.mode==='3d'?'3d':'2d';if(MAPS[c.map]&&c.map!==S.map){S.map=c.map;renderMaps();renderBg();if(T)buildWorld()}}if(pr.st)guestApply(pr.st)}
- }else{P.friend=null;if(P.had&&B&&B.party&&!B.over){B.over='left';B.log='Arkadaşın partiden ayrıldı.';renderBattle();partyFinish()}}
+  const num=o=>o&&typeof o==='object'?(+o.n||0):0;
+  if(P.frPeer!==fr.peer){P.frPeer=fr.peer;P.askSeen=num(pr.ask);P.ansSeen=num(pr.ans);P.killSeen=num(pr.kill);P.lastBw=0;
+   if(P.role==='guest'&&pr.st&&typeof pr.st==='object'&&pr.st.over)P.seen=Math.max(P.seen,+pr.st.n||0)}
+  const fs=P.fs||(P.fs={x:0,z:0,yaw:0,ph:'l',bw:0});
+  if(Array.isArray(pr.pos)){fs.x=clampM(+pr.pos[0]||0);fs.z=clampM(+pr.pos[1]||0);fs.yaw=+pr.pos[2]||0}
+  fs.ph=['x','f','l'].includes(pr.ph)?pr.ph:'l';
+  if(P.role==='guest'){const c=pr.cfg;if(c&&typeof c==='object'){P.kind=c.kind==='rakip'?'rakip':'dost';P.mode=c.mode==='3d'?'3d':'2d';if(MAPS[c.map]&&c.map!==S.map){S.map=c.map;renderMaps();renderBg();if(T)buildWorld()}}}
+  if(num(pr.ask)>P.askSeen){P.askSeen=num(pr.ask);onAsk(pr.ask)}
+  if(num(pr.ans)>P.ansSeen){P.ansSeen=num(pr.ans);onAns(pr.ans)}
+  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def'].includes(q.k))hostAct('G',q.k)}
+   if(num(pr.kill)>P.killSeen){P.killSeen=num(pr.kill);killWild(+pr.kill.w)}
+   const bw=+pr.bw||0;if(P.lastBw&&P.lastBw!==bw&&T){const w=T.wild.find(x=>x.id===P.lastBw);if(w){w.cool=12;w.chase=null;w.atk=0;w.hold=0}}P.lastBw=bw;fs.bw=bw}
+  else{if(+pr.ex>P.exSeen){P.exSeen=+pr.ex;enterPartyExplore()}
+   if(Array.isArray(pr.wl)&&T&&T.wildKey==='g')applyWl(pr.wl);
+   if(pr.st)guestApply(pr.st)}
+ }else{P.friend=null;if(P.fs)P.fs.ph='l';if(P.asking){P.asking=null;if(T)T.nearDirty=1}
+  if(P.had&&B&&B.party&&!B.over){B.over='left';B.log='Arkadaşın partiden ayrıldı.';renderBattle();partyFinish()}}
  renderPartyLobby();
 }
 function partyLost(){if(!P)return;$('pMsg').textContent='Bağlantı koptu.';if(B&&B.party&&!B.over){B.over='left';B.log='Bağlantı koptu.';renderBattle();partyFinish()}}
@@ -739,26 +764,80 @@ function renderPartyLobby(){
 <label>Harita</label><div class="maps" id="pMaps"></div>`;renderMaps();
   o.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{P.mode=x.dataset.pm;hostCfg();renderPartyLobby()});
   o.querySelectorAll('[data-pk]').forEach(x=>x.onclick=()=>{P.kind=x.dataset.pk;hostCfg();renderPartyLobby()});
-  $('pStart').hidden=false;$('pStart').disabled=!(P.friend&&P.friend.dino);$('pStart').textContent=P.match?'Yeni maç başlat':'Başlat';
+  const three=P.mode==='3d';
+  if(three){const k=o.querySelectorAll('label')[1],ch=o.querySelectorAll('.maps')[1];if(k)k.remove();if(ch){const t=document.createElement('p');t.style.cssText='text-align:left;font-size:15px;margin:6px 0';t.textContent='3D partide haritada birlikte gezersiniz. Bir dinozora yaklaşıp Savaş deyince arkadaşına sorulur. Arkadaşına yaklaşırsan düello isteyebilirsin.';ch.replaceWith(t)}}
+  $('pStart').hidden=false;$('pStart').disabled=three?false:!(P.friend&&P.friend.dino);$('pStart').textContent=three?(P.ex?'Haritaya dön':'Haritaya gir'):(P.match?'Yeni maç başlat':'Başlat');
   $('pMsg').textContent=P.friend?'':'Arkadaşın kodu girince burada görünecek.';
  }else{
-  o.innerHTML='';const t=document.createElement('p');t.textContent=`Mod: ${P.mode==='3d'?'3D':'2D'} · Oyun: ${P.kind==='rakip'?'Rakip':'Dost'} · Harita: ${MAPS[S.map].n}`;o.appendChild(t);
-  $('pStart').hidden=true;$('pMsg').textContent=P.match?'':'Parti sahibi başlatınca oyun başlayacak.';
+  o.innerHTML='';const t=document.createElement('p');t.textContent=P.mode==='3d'?`Mod: 3D · Harita: ${MAPS[S.map].n}. Haritada birlikte gezeceksiniz.`:`Mod: 2D · Oyun: ${P.kind==='rakip'?'Rakip':'Dost'} · Harita: ${MAPS[S.map].n}`;o.appendChild(t);
+  $('pStart').hidden=!(P.mode==='3d'&&P.exSeen);$('pStart').disabled=false;$('pStart').textContent='Haritaya dön';
+  $('pMsg').textContent=P.match||P.exSeen?'':'Parti sahibi başlatınca oyun başlayacak.';
  }
 }
 function pickBoss(H,G){const avg=(power(H.d)+power(G.d))/2;const c=DINOS.filter(d=>!d.secret).sort((a,b)=>Math.abs(power(a)-avg*1.3)-Math.abs(power(b)-avg*1.3)).slice(0,3);return c[Math.floor(Math.random()*c.length)]}
-function hostNewMatch(){
+function hostStartMatch(kind,foeD,wid){
  if(!P||P.role!=='host'||!P.friend||!P.friend.dino)return;
- P.match++;EV=[];
+ P.kind=kind;P.match++;EV=[];P.asking=null;
  const H=mk(by[S.active],'H'),G=mk(by[P.friend.dino],'G');let F=null;
- if(P.kind==='dost'){F=mk(pickBoss(H,G),'F',true);F.hp=F.max=Math.round(F.max*1.8)}
- B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,log:P.kind==='dost'?`Dev bir ${F.d.name} geldi! Birlikte yenin.`:`${S.nick||'Oyuncu'} ile ${P.friend.nick} karşı karşıya!`};
+ if(kind==='dost'){F=mk(foeD||pickBoss(H,G),'F',true);F.hp=F.max=Math.round(F.max*(foeD?1.6:1.8))}
+ B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,wid:wid||0,log:kind==='dost'?(foeD?`${S.nick||'Oyuncu'} ve ${fnick()} birlikte ${F.d.name} ile savaşıyor!`:`Dev bir ${F.d.name} geldi! Birlikte yenin.`):`${S.nick||'Oyuncu'} ile ${fnick()} karşı karşıya!`};
  mapRoles();enterPartyView();publish();
+}
+function hostExplore(){if(!P||P.role!=='host')return;P.ex=(P.ex||0)+1;P.r.presence({ex:P.ex,cfg:cfg()}).catch(()=>{});renderPartyLobby();enterPartyExplore()}
+function enterPartyExplore(){
+ if(!P)return;
+ $('party').hidden=true;$('lobby').hidden=true;$('start').hidden=true;show('battle');
+ S.mode='3d';$('result').hidden=true;$('fAlly').hidden=true;$('hpAlly').hidden=true;
+ ensure3D(()=>{if(!P)return;arena.classList.add('m3d');
+  if(P.role==='guest'&&T.wildKey!=='g'){clearWild();T.wildKey='g';T.P={x:4,z:5,yaw:0}}
+  enterExplore()});
+}
+function backToMap(){$('result').hidden=true;if(P&&P.role==='host')P.r.presence({st:null}).catch(()=>{});if(T)enterExplore()}
+let askT=null;
+function showAsk(txt,yes,no,onYes,onNo,sec){
+ hideAsk();$('askTxt').textContent=txt;$('askYes').textContent=yes;$('askNo').textContent=no;
+ $('askYes').onclick=()=>{hideAsk();if(onYes)onYes()};$('askNo').onclick=()=>{hideAsk();if(onNo)onNo()};
+ $('ask').hidden=false;if(sec)askT=setTimeout(()=>{hideAsk();if(onNo)onNo()},sec*1000);
+}
+function hideAsk(){clearTimeout(askT);askT=null;$('ask').hidden=true}
+function sendAsk(t,w){
+ if(!P||P.asking)return;
+ const n=Math.max(Date.now(),(P.askN||0)+1);P.askN=n;P.asking={n,t,w};if(T)T.nearDirty=1;
+ P.r.presence({ask:{n,t,w:w?w.id:0,d:w?w.d.id:''}}).catch(()=>{});
+ setTimeout(()=>{if(P&&P.asking&&P.asking.n===n){P.asking=null;if(T)T.nearDirty=1;declined({t,w},'cevap vermedi')}},16000);
+}
+function declined(q,why){
+ if(!T||B)return;
+ const msg=`${fnick()} ${why}.`;
+ if(q.t==='wild'&&q.w&&T.wild.includes(q.w)&&!q.w.busy&&!q.w.hbusy)showAsk(msg+` ${q.w.d.name} ile tek başına savaşmak ister misin?`,'Tek başıma savaş','Vazgeç',()=>{if(!B&&T.wild.includes(q.w)&&!q.w.busy&&!q.w.hbusy)startFight(q.w)},null,12);
+ else showAsk(msg,'Tamam','Kapat',null,null,6);
+}
+function onAsk(q){
+ if(!P||!q||typeof q!=='object')return;
+ const t=q.t==='duel'?'duel':'wild',n=+q.n;
+ const free=!B&&arena.classList.contains('exploring')&&$('ask').hidden&&!P.asking&&tab==='battle';
+ if(!free){P.r.presence({ans:{n,ok:false,busy:1}}).catch(()=>{});return}
+ const d=by[q.d];
+ const txt=t==='duel'?`${fnick()} seninle düello yapmak istiyor. Kabul ediyor musun?`:`${fnick()}, ${d?d.name:'bir dinozor'} ile savaşmak istiyor. Birlikte savaşalım mı?`;
+ showAsk(txt,'Evet, savaşalım!','Hayır',()=>{P.r.presence({ans:{n,ok:true}}).catch(()=>{});if(P.role==='host')hostBegin(t,+q.w||0);else if(T)setTip('Savaş başlıyor...')},()=>{if(P)P.r.presence({ans:{n,ok:false}}).catch(()=>{})},15);
+}
+function onAns(a){
+ if(!P||!a||typeof a!=='object')return;
+ const q=P.asking;if(!q||+a.n!==q.n)return;P.asking=null;if(T)T.nearDirty=1;
+ if(a.ok){if(P.role==='host')hostBegin(q.t,q.w?q.w.id:0)}
+ else declined(q,a.busy?'şu an meşgul':'şimdi savaşmak istemedi');
+}
+function hostBegin(t,wid){
+ if(!P||P.role!=='host'||B)return;
+ if(t==='duel'){hostStartMatch('rakip',null,0);return}
+ const w=T&&T.wild.find(x=>x.id===wid);
+ if(!w||w.busy||w.frozen){showAsk('O dinozor gitti! Başka birini bul.','Tamam','Kapat',null,null,5);return}
+ w.busy=true;w.chase=null;hostStartMatch('dost',w.d,w.id);
 }
 function mapRoles(){const me=B.f[P.myKey],other=B.f[P.myKey==='H'?'G':'H'];B.me=me;if(P.kind==='rakip'){B.foe=other;B.ally=null}else{B.foe=B.f.F;B.ally=other}}
 function enterPartyView(){
  $('party').hidden=true;$('lobby').hidden=true;$('start').hidden=true;show('battle');
- S.mode=P.mode;$('result').hidden=true;arena.classList.remove('exploring');P.visMatch=P.match;
+ S.mode=P.mode;$('result').hidden=true;arena.classList.remove('exploring');P.visMatch=P.match;hideAsk();P.asking=null;setPh('f');
  if(P.mode==='3d')ensure3D(()=>{arena.classList.add('m3d');setParty3D();renderBattle()});
  else{arena.classList.remove('m3d');setParty2D()}
  renderBattle();
@@ -845,6 +924,7 @@ function guestReq(k){
 function partyFinish(){
  if(!P||P.shown===P.match)return;P.shown=P.match;
  const o=B.over,dost=P.kind==='dost';let won=false,r=0,title,text;
+ if(P.role==='host'&&B.wid&&T){const w=T.wild.find(x=>x.id===B.wid);if(w){if(o==='team'||o==='fled')killWild(w.id);else{w.busy=false;w.cool=12;w.chase=null}}}
  if(o==='left'){title='Parti bitti';text='Arkadaşın ayrıldı.'}
  else{won=dost?(o==='team'||o==='fled'):o===P.myKey;
   if(P.paid!==P.match){P.paid=P.match;r=won?(o==='fled'?Math.round(reward(B.f.F.d)/20)*10:reward(dost?B.f.F.d:B.foe.d)):50;S.points+=r;if(won&&o!=='fled')S.wins++;save();renderTop()}
@@ -855,14 +935,17 @@ function partyFinish(){
   if(r){const p=document.createElement('p');p.className='price';p.style.justifyContent='center';p.innerHTML=`+${fmt(r)} ${boneSvg}`;d.appendChild(p)}
   const t=document.createElement('p');t.textContent=text;d.appendChild(t);
   const row=document.createElement('div');row.className='row';
-  if(P.role==='host'&&o!=='left'){const b=document.createElement('button');b.className='btn b-go';b.textContent='Yeni maç';b.onclick=()=>{box.hidden=true;hostNewMatch()};row.appendChild(b)}
+  if(P.mode==='3d'){const b=document.createElement('button');b.className='btn b-go';b.textContent='Haritaya dön';b.onclick=()=>backToMap();row.appendChild(b)}
+  else if(P.role==='host'&&o!=='left'){const b=document.createElement('button');b.className='btn b-go';b.textContent='Yeni maç';b.onclick=()=>{box.hidden=true;hostStartMatch(P.kind,null,0)};row.appendChild(b)}
   else if(o!=='left'){const w=document.createElement('p');w.textContent='Parti sahibi yeni maçı başlatabilir.';d.appendChild(w)}
   const l=document.createElement('button');l.className='btn b-adm';l.textContent='Partiden çık';l.onclick=()=>partyLeave();row.appendChild(l);
   d.appendChild(row);box.appendChild(d);box.hidden=false},900);
 }
 function partyLeave(quiet){
  if(P){try{P.r.leave()}catch(e){}S.mode=P.prevMode;save()}P=null;
- if(T){clearParty3D();for(const w of T.wild)w.g.visible=true}
+ hideAsk();
+ if(T){clearParty3D();if(T.frG){T.scene.remove(T.frG);T.frG=null}if(T.frN){T.scene.remove(T.frN);T.frN=null}
+  if(T.wildKey==='g'||String(T.wildKey).startsWith('p|')){clearWild();T.wildKey=''}for(const w of T.wild)w.g.visible=true}
  $('fAlly').hidden=true;$('hpAlly').hidden=true;B=null;$('result').hidden=true;$('party').hidden=true;
  $('pMain').hidden=false;$('pLobby').hidden=true;
  if(!quiet&&S.started&&by[S.active])applyMode();
@@ -891,7 +974,7 @@ function init3D(){
  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,far:80});scene.add(sun,sun.target);
  const pl=new THREE.PointLight(0xff5a12,2,40);scene.add(pl);
  T={R,scene,cam,hemi,sun,pl,world:null,wild:[],wildKey:'',P:{x:0,z:0,yaw:0},keys:new Set(),near:null,nearT:0,eye:2,speed:8,bob:0,
-  fx:[],t:0,shake:0,lunge:{me:0,foe:0,ally:0},hit:{me:0,foe:0,ally:0},koT:0,pw:null,pa:null,chase:null,last:performance.now()};
+  fx:[],t:0,shake:0,lunge:{me:0,foe:0,ally:0},hit:{me:0,foe:0,ally:0},koT:0,pw:null,pa:null,last:performance.now(),oy:0,op:.35,oz:1,drag:0,self:null,frG:null,frN:null,sendT:0,wlT:0,tipTxt:'',nearDirty:0,wid:0};
  const ro3=new ResizeObserver(()=>{const w=arena.clientWidth,h=arena.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});ro3.observe(arena);
  buildWorld();
  requestAnimationFrame(loop3D);
@@ -930,46 +1013,72 @@ function buildWorld(){
  T.scene.add(W);
 }
 function eyeH(d){const h={th:2.4+(d.neck||0)*1.5,ce:1.9,st:1.4,an:1.4,sa:d.id==='brachio'?5.4:3.3}[d.t]*d.sz;return Math.max(1.2,h)}
+const clampM=v=>Math.max(-85,Math.min(85,v));
+const wk=()=>P&&P.mode==='3d'?'p|'+S.map:S.active+'|'+S.map;
+const isGuest3=()=>!!(P&&P.role==='guest'&&P.mode==='3d');
+function setPh(x){if(P&&P.ph!==x){P.ph=x;P.r.presence({ph:x}).catch(()=>{})}}
 function spawnWild(){
  const pool=foePool().slice(0,7),d=pool[Math.floor(Math.random()*pool.length)];
  const g=build3D(d),a=Math.random()*Math.PI*2,dist=22+Math.random()*48;
- const x=Math.max(-85,Math.min(85,T.P.x+Math.cos(a)*dist)),z=Math.max(-85,Math.min(85,T.P.z+Math.sin(a)*dist));
+ const x=clampM(T.P.x+Math.cos(a)*dist),z=clampM(T.P.z+Math.sin(a)*dist);
  g.position.set(x,0,z);g.rotation.y=Math.random()*6;T.scene.add(g);
- T.wild.push({d,g,tx:x,tz:z,t:0,busy:false});
+ T.wid=(T.wid||0)+1;
+ T.wild.push({id:T.wid,d,g,tx:x,tz:z,t:0,busy:false,chase:null,chaseT:0,cool:0,hold:0,atk:0});
 }
-function spawnAll(){for(const w of T.wild)T.scene.remove(w.g);T.wild=[];T.P={x:0,z:0,yaw:0};for(let i=0;i<9;i++)spawnWild();T.wildKey=S.active+'|'+S.map}
+function clearWild(){for(const w of T.wild)T.scene.remove(w.g);T.wild=[]}
+function spawnAll(){clearWild();T.P={x:0,z:0,yaw:0};for(let i=0;i<9;i++)spawnWild();T.wildKey=wk()}
+function killWild(id){if(!T)return;const w=T.wild.find(x=>x.id===id);if(!w)return;T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w);spawnWild()}
+function setSelf(){
+ const d=by[S.active];if(!d||!T)return;
+ if(!T.self||T.self.userData.did!==d.id){if(T.self)T.scene.remove(T.self);T.self=build3D(d);T.self.userData.did=d.id;T.scene.add(T.self)}
+ T.self.visible=S.view==='tp';T.self.rotation.x=0;
+}
+function viewLabel(){$('viewBtn').textContent=S.view==='tp'?'Gözünden gör (V)':'Arkadan gör (V)'}
+function toggleView(){S.view=S.view==='tp'?'fp':'tp';save();if(T){T.oy=0;setSelf()}viewLabel()}
 function enterExplore(){
  if(!T||!S.active)return;
- if(T.wildKey!==S.active+'|'+S.map)spawnAll();
- for(const w of T.wild)w.g.visible=true;
- B=null;T.koT=0;T.keys.clear();T.near=null;$('near').hidden=true;
- const me=by[S.active];T.eye=eyeH(me);T.speed=7+me.sz*4;
- arena.classList.add('exploring');$('result').hidden=true;renderBattle();
+ if(!isGuest3()&&T.wildKey!==wk())spawnAll();
+ clearParty3D();
+ for(const w of T.wild){w.g.visible=true;w.g.rotation.x=0;if(!isGuest3()&&!w.frozen&&w.busy&&!(P&&P.mode==='3d'))w.busy=false}
+ B=null;T.koT=0;T.keys.clear();T.near=null;T.nearDirty=1;$('near').hidden=true;T.tipTxt='';
+ const me=by[S.active];T.eye=eyeH(me);T.speed=7+me.sz*4;setSelf();
+ arena.classList.add('exploring');$('result').hidden=true;renderBattle();setPh('x');
 }
 function startFight(w,attacked){
  const me=by[S.active],P0=T.P;
+ hideAsk();
  B={me:mk(me,'me'),foe:mk(w.d,'foe',true),busy:false,over:false,wild:w,log:attacked?`${w.d.name} sana saldırdı! Kazanırsan +${fmt(rew(w.d))} puan.`:`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rew(w.d))} puan.`};
- w.busy=true;T.keys.clear();T.near=null;$('near').hidden=true;T.chase=null;
+ w.busy=true;w.chase=null;T.keys.clear();T.near=null;$('near').hidden=true;
  if(attacked){P0.yaw=Math.atan2(w.g.position.z-P0.z,w.g.position.x-P0.x);banner('SALDIRI!')}
  const D=w.g.userData.reach+3+me.sz*1.5;
  const ex=P0.x+Math.cos(P0.yaw)*D,ez=P0.z+Math.sin(P0.yaw)*D;
  w.g.position.set(ex,0,ez);w.bx=ex;w.bz=ez;w.g.rotation.y=Math.atan2(-(P0.z-ez),P0.x-ex);
- T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.koT=0;w.g.rotation.x=0;
+ T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.koT=0;T.oy=0;w.g.rotation.x=0;setSelf();
+ if(isGuest3())P.r.presence({bw:w.id}).catch(()=>{});
+ setPh('f');
  arena.classList.remove('exploring');renderBattle();
 }
 function endFight(win){
  const w=B.wild,P0=T.P;
- if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w);spawnWild()}
- else{w.busy=false;w.g.rotation.x=0;P0.x-=Math.cos(P0.yaw)*10;P0.z-=Math.sin(P0.yaw)*10;w.g.position.x+=Math.cos(P0.yaw)*12;w.g.position.z+=Math.sin(P0.yaw)*12}
+ const back=()=>{w.busy=false;w.g.rotation.x=0;w.chase=null;w.cool=12;w.hold=0;w.atk=0;
+  P0.x=Math.max(-88,Math.min(88,P0.x-Math.cos(P0.yaw)*10));P0.z=Math.max(-88,Math.min(88,P0.z-Math.sin(P0.yaw)*10));
+  w.g.position.x=clampM(w.g.position.x+Math.cos(P0.yaw)*12);w.g.position.z=clampM(w.g.position.z+Math.sin(P0.yaw)*12);w.tx=w.g.position.x;w.tz=w.g.position.z};
+ if(isGuest3()){P.killN=Math.max(Date.now(),(P.killN||0)+1);P.r.presence(win?{bw:null,kill:{n:P.killN,w:w.id}}:{bw:null}).catch(()=>{});
+  if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w)}else back()}
+ else if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w);spawnWild()}
+ else back();
  enterExplore();
 }
 function clearParty3D(){if(!T)return;if(T.pw)T.scene.remove(T.pw.g);if(T.pa)T.scene.remove(T.pa.g);T.pw=T.pa=null}
 function setParty3D(){
- for(const w of T.wild)w.g.visible=false;clearParty3D();
- T.P={x:0,z:0,yaw:0};T.eye=eyeH(B.me.d);T.koT=0;T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};
+ for(const w of T.wild)w.g.visible=false;clearParty3D();setSelf();
+ T.eye=eyeH(B.me.d);T.koT=0;T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.oy=0;
+ const P0=T.P,fx=Math.cos(P0.yaw),fz=Math.sin(P0.yaw);
  const g=build3D(B.foe.d),D=g.userData.reach+3+B.me.d.sz*1.5+(B.ally?1.5:0);
- g.position.set(D,0,0);g.rotation.y=Math.PI;T.scene.add(g);T.pw={d:B.foe.d,g,bx:D,bz:0};
- if(B.ally){const a=build3D(B.ally.d),ax=.5,az=2.8+a.userData.s*1.4;a.position.set(ax,0,az);a.rotation.y=Math.atan2(az,D-ax);T.scene.add(a);T.pa={d:B.ally.d,g:a,bx:ax,bz:az}}
+ const bx=P0.x+fx*D,bz=P0.z+fz*D;
+ g.position.set(bx,0,bz);g.rotation.y=Math.atan2(-(P0.z-bz),P0.x-bx);T.scene.add(g);T.pw={d:B.foe.d,g,bx,bz};
+ if(B.ally){const a=build3D(B.ally.d),side=2.8+a.userData.s*1.4,ax=P0.x+fx*.5-fz*side,az=P0.z+fz*.5+fx*side;
+  a.position.set(ax,0,az);a.rotation.y=Math.atan2(-(bz-az),bx-ax);T.scene.add(a);T.pa={d:B.ally.d,g:a,bx:ax,bz:az}}
 }
 function build3D(d){
  const g=new THREE.Group();g.rotation.order='YZX';
@@ -1034,8 +1143,101 @@ function fx3D(kind,side){
   for(let i=0;i<7;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.7+Math.random()*.8),m);r.position.set(px+(Math.random()-.5)*5,14+i*2.4,pz+(Math.random()-.5)*4);r.castShadow=true;T.scene.add(r);T.fx.push({m:r,k:'rock',vy:0,t:0,life:3})}}
 }
 const angD=(a,b)=>{let d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d};
-function setNear(w){if(T.near===w)return;T.near=w;const n=$('near');if(w){n.hidden=false;n.innerHTML=`Savaş! (F)<small>${w.d.name} · +${fmt(rew(w.d))} puan</small>`}else n.hidden=true}
-function setTip(c){if(T.chase===c)return;T.chase=c;const t=$('tip');t.classList.toggle('warn',!!c);t.textContent=c?`Dikkat! ${c.d.name} seni kovalıyor! Kaç ya da savaş!`:'Yürü: W A S D ya da oklar · Bak: fareyle sürükle'}
+function setNear(x){
+ if(T.near===x&&!T.nearDirty)return;T.near=x;T.nearDirty=0;const n=$('near');
+ if(!x){n.hidden=true;return}
+ n.hidden=false;n.disabled=!!(P&&P.asking);
+ if(P&&P.asking){n.innerHTML='Cevap bekleniyor...<small>Arkadaşına sordun</small>';return}
+ if(x==='friend'){n.innerHTML=`Düello! (F)<small>${esc(fnick())} ile savaş</small>`;return}
+ const call=P&&P.mode==='3d'&&P.friend&&P.fs&&P.fs.ph==='x';
+ n.innerHTML=`Savaş! (F)<small>${x.d.name} · ${call?'arkadaşını çağır':'+'+fmt(rew(x.d))+' puan'}</small>`;
+}
+function setTip(txt,warn){if(T.tipTxt===txt)return;T.tipTxt=txt;const t=$('tip');t.classList.toggle('warn',!!warn);t.textContent=txt}
+function nearAct(){
+ if(!T||B||!T.near||!$('ask').hidden)return;const x=T.near;
+ if(P&&P.mode==='3d'){
+  if(P.asking)return;
+  if(x==='friend'){sendAsk('duel',null);return}
+  if(P.friend&&P.fs&&P.fs.ph==='x'){sendAsk('wild',x);return}
+ }
+ if(x!=='friend')startFight(x);
+}
+const myKey3=()=>P&&P.mode==='3d'?P.myKey:'me';
+function players(){
+ const L=[{key:myKey3(),x:T.P.x,z:T.P.z,ex:!B&&arena.classList.contains('exploring')&&tab==='battle',d:by[S.active]}];
+ if(P&&P.role==='host'&&P.mode==='3d'&&P.fs&&P.fs.ph==='x'&&P.friend&&by[P.friend.dino])L.push({key:'G',x:P.fs.x,z:P.fs.z,ex:true,d:by[P.friend.dino]});
+ return L;
+}
+function caught(w,p){
+ if(p.key==='G'){w.atk=1;w.hold=3;w.chase=null;return}
+ if(!B&&$('ask').hidden)startFight(w,true);else{w.chase=null;w.cool=8}
+}
+/* wild dinosaurs think here (solo game or party host). A hunter chases for a few seconds,
+   then gives up, walks away and rests before it can chase again. */
+function wildAI(dt){
+ const pl=players(),real=S.real,fb=P&&P.fs?P.fs.bw:0;
+ for(const w of T.wild){const g=w.g;
+  w.frozen=!!(P&&P.role==='host'&&P.mode==='3d'&&fb&&fb===w.id);
+  if(w.hold>0){w.hold-=dt;if(w.hold<=0){w.atk=0;w.chase=null;w.cool=10}}
+  if(w.busy||w.frozen||w.hold>0)continue;
+  if(w.cool>0)w.cool-=dt;
+  const carn=isCarn(w.d);
+  let np=null,nd=1e9;for(const p of pl){if(!p.ex)continue;const d=Math.hypot(p.x-g.position.x,p.z-g.position.z);if(d<nd){nd=d;np=p}}
+  let tx,tz,sp;
+  if(w.chase){const p=pl.find(q=>q.key===w.chase&&q.ex);w.chaseT-=dt;
+   const pd=p?Math.hypot(p.x-g.position.x,p.z-g.position.z):1e9;
+   if(!p||!real||w.chaseT<=0||pd>34){w.chase=null;w.cool=12;
+    if(p){const a=Math.atan2(g.position.z-p.z,g.position.x-p.x);w.tx=clampM(g.position.x+Math.cos(a)*28);w.tz=clampM(g.position.z+Math.sin(a)*28);w.t=7}}
+   else{if(pd-g.userData.reach<2.2){caught(w,p);continue}tx=p.x;tz=p.z;sp=4+w.d.sz*3}}
+  if(tx===undefined&&!w.chase&&real&&carn&&w.cool<=0&&np&&nd<20){w.chase=np.key;w.chaseT=6+Math.random()*4;tx=np.x;tz=np.z;sp=4+w.d.sz*3}
+  if(tx===undefined&&real&&!carn&&w.d.t!=='sa'&&np&&nd<14&&power(w.d)<power(np.d||by[S.active])*1.3){const dx=g.position.x-np.x,dz=g.position.z-np.z,dd=Math.hypot(dx,dz)||1;tx=clampM(g.position.x+dx/dd*20);tz=clampM(g.position.z+dz/dd*20);sp=3.2+w.d.sz}
+  if(tx===undefined){w.t-=dt;if(w.t<=0){w.tx=clampM(g.position.x+(Math.random()-.5)*30);w.tz=clampM(g.position.z+(Math.random()-.5)*30);w.t=4+Math.random()*5}tx=w.tx;tz=w.tz;sp=w.d.t==='sa'?1.3:2.4}
+  const dx=tx-g.position.x,dz=tz-g.position.z,dist=Math.hypot(dx,dz);
+  if(dist>.6){const st=sp*dt;g.position.x+=dx/dist*st;g.position.z+=dz/dist*st;g.rotation.y+=angD(Math.atan2(-dz,dx),g.rotation.y)*Math.min(1,dt*3);g.position.y=Math.abs(Math.sin(T.t*6+w.id))*.08}
+  else g.position.y=0;
+  const s=g.userData.s;g.scale.set(s,s*(1+Math.sin(T.t*3+w.id)*.02),s)}
+}
+function myChaser(){
+ const k=myKey3(),guest=isGuest3();let best=null,bd=1e9;
+ for(const w of T.wild){if(w.busy)continue;if(guest?w.cG:w.chase===k){const d=Math.hypot(w.g.position.x-T.P.x,w.g.position.z-T.P.z);if(d<bd){bd=d;best=w}}}
+ return best?{w:best,d:bd}:null;
+}
+/* party guest: the host sends where every wild dinosaur is */
+function applyWl(wl){
+ const seen=new Set();
+ for(const e of wl.slice(0,24)){if(!Array.isArray(e))continue;const id=+e[0],d=by[e[1]];if(!d||!id)continue;seen.add(id);
+  let w=T.wild.find(x=>x.id===id);
+  if(!w){const g=build3D(d);g.position.set(clampM(+e[2]||0),0,clampM(+e[3]||0));g.rotation.y=+e[4]||0;g.visible=!(B&&B.party);T.scene.add(g);w={id,d,g};T.wild.push(w)}
+  if(B&&B.wild===w)continue;
+  w.tx=clampM(+e[2]||0);w.tz=clampM(+e[3]||0);w.tr=+e[4]||0;w.hbusy=e[5]===1;w.cG=e[6]===1;
+  if(e[7]===1){if(!w.atkSeen){w.atkSeen=1;if(!B&&arena.classList.contains('exploring')&&$('ask').hidden&&tab==='battle')startFight(w,true)}}else w.atkSeen=0;
+ }
+ for(const w of [...T.wild])if(!seen.has(w.id)&&!(B&&B.wild===w)){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w)}
+}
+function mirrorWild(dt){
+ const k=Math.min(1,dt*5);
+ for(const w of T.wild){if(B&&B.wild===w||w.tx===undefined)continue;const g=w.g,ox=g.position.x,oz=g.position.z;
+  g.position.x+=(w.tx-ox)*k;g.position.z+=(w.tz-oz)*k;const mv=Math.hypot(w.tx-ox,w.tz-oz)>.05;
+  g.position.y=mv?Math.abs(Math.sin(T.t*6+w.id))*.08:0;g.rotation.y+=angD(w.tr,g.rotation.y)*k}
+}
+function nameSprite(txt){
+ const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
+ x.fillStyle='rgba(22,13,10,.8)';x.fillRect(0,6,256,52);x.font='bold 32px sans-serif';x.fillStyle='#ffd04a';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,33);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(4,1,1);s.renderOrder=9;return s;
+}
+/* the friend's dinosaur walking on the map */
+function updFriend(dt){
+ const fs=P&&P.mode==='3d'?P.fs:null;
+ const show=!!(fs&&P.friend&&by[P.friend.dino]&&(fs.ph==='x'||fs.ph==='f')&&!(B&&B.party));
+ if(!show){if(T.frG)T.frG.visible=false;if(T.frN)T.frN.visible=false;return}
+ if(!T.frG||T.frG.userData.did!==P.friend.dino){if(T.frG)T.scene.remove(T.frG);T.frG=build3D(by[P.friend.dino]);T.frG.userData.did=P.friend.dino;T.frG.position.set(fs.x,0,fs.z);T.scene.add(T.frG)}
+ if(!T.frN||T.frN.userData.nick!==P.friend.nick){if(T.frN)T.scene.remove(T.frN);T.frN=nameSprite(P.friend.nick);T.frN.userData.nick=P.friend.nick;T.scene.add(T.frN)}
+ const g=T.frG,k=Math.min(1,dt*8),ox=g.position.x,oz=g.position.z;g.visible=true;T.frN.visible=true;
+ g.position.x+=(fs.x-ox)*k;g.position.z+=(fs.z-oz)*k;
+ const mv=Math.hypot(fs.x-ox,fs.z-oz)>.03;fs.bob=(fs.bob||0)+(mv?dt*9:0);g.position.y=mv?Math.abs(Math.sin(fs.bob))*.15:0;
+ g.rotation.y+=angD(-fs.yaw,g.rotation.y)*k;
+ T.frN.position.set(g.position.x,g.userData.hh+1.8,g.position.z);
+}
 function animFoe(w,koFoe,dt,P0,towardX,towardZ,key){
  const e=w.g;let dx=w.bx-towardX,dz=w.bz-towardZ;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
  const lf=T.lunge[key],back=Math.sin(lf*Math.PI)*1.8;T.lunge[key]=Math.max(0,lf-dt*3.5);
@@ -1044,42 +1246,63 @@ function animFoe(w,koFoe,dt,P0,towardX,towardZ,key){
  const s=e.userData.s;e.scale.set(s,s*(1+Math.sin(T.t*3+(key==='ally'?1:0))*.02),s);
  e.rotation.x+=((koFoe?1.45:0)-e.rotation.x)*Math.min(1,dt*4);
 }
+/* "arkadan gör": camera circles the dinosaur; drag turns it around, wheel zooms */
+function camTP(tx,ty,tz,baseYaw,dist){
+ const a=baseYaw+Math.PI+T.oy,p=T.op;
+ T.cam.position.set(tx+Math.cos(a)*Math.cos(p)*dist,Math.max(.6,ty+Math.sin(p)*dist),tz+Math.sin(a)*Math.cos(p)*dist);
+ T.cam.lookAt(tx,ty,tz);
+}
+function netSend(dt,P0){
+ if(!P||P.mode!=='3d')return;
+ T.sendT-=dt;if(T.sendT>0)return;T.sendT=.12;
+ const pt={};
+ if(!B){const pos=[Math.round(P0.x*10)/10,Math.round(P0.z*10)/10,Math.round(P0.yaw*100)/100];const k=String(pos);if(k!==T.lastPos){T.lastPos=k;pt.pos=pos}}
+ if(P.role==='host'){T.wlT-=.12;if(T.wlT<=0){T.wlT=.24;
+  const wl=T.wild.map(w=>[w.id,w.d.id,Math.round(w.g.position.x*10)/10,Math.round(w.g.position.z*10)/10,Math.round(w.g.rotation.y*100)/100,(w.busy||w.frozen)?1:0,w.chase==='G'?1:w.chase==='H'?2:0,w.atk?1:0]);
+  const k=JSON.stringify(wl);if(k!==T.lastWl){T.lastWl=k;pt.wl=wl}}}
+ if(Object.keys(pt).length)P.r.presence(pt).catch(()=>{});
+}
 function loop3D(now){
  requestAnimationFrame(loop3D);
  if(!T||!arena.classList.contains('m3d')||tab!=='battle'){if(T)T.last=now;return}
  const dt=Math.min(.05,(now-T.last)/1000);T.last=now;T.t+=dt;
- const P0=T.P,cam=T.cam,meD=by[S.active];
- let chaser=null;
- for(const w of T.wild){if(w.busy||!w.g.visible)continue;const g=w.g;
-  const pdx=P0.x-g.position.x,pdz=P0.z-g.position.z,pd=Math.hypot(pdx,pdz)||1;
-  let tx,tz,sp;
-  if(S.real&&!B&&meD&&isCarn(w.d)&&pd<24){tx=P0.x;tz=P0.z;sp=4+w.d.sz*3;chaser=w;if(pd-g.userData.reach<2.2){startFight(w,true);break}}
-  else if(S.real&&!B&&meD&&!isCarn(w.d)&&w.d.t!=='sa'&&pd<14&&power(w.d)<power(meD)*1.3){tx=Math.max(-85,Math.min(85,g.position.x-pdx/pd*20));tz=Math.max(-85,Math.min(85,g.position.z-pdz/pd*20));sp=3.2+w.d.sz}
-  else{w.t-=dt;if(w.t<=0){w.tx=Math.max(-85,Math.min(85,g.position.x+(Math.random()-.5)*30));w.tz=Math.max(-85,Math.min(85,g.position.z+(Math.random()-.5)*30));w.t=4+Math.random()*5}tx=w.tx;tz=w.tz;sp=w.d.t==='sa'?1.3:2.4}
-  const dx=tx-g.position.x,dz=tz-g.position.z,dist=Math.hypot(dx,dz);
-  if(dist>.6){const st=sp*dt;g.position.x+=dx/dist*st;g.position.z+=dz/dist*st;g.rotation.y+=angD(Math.atan2(-dz,dx),g.rotation.y)*Math.min(1,dt*3);g.position.y=Math.abs(Math.sin(T.t*6+w.tx))*.08}
-  const s=g.userData.s;g.scale.set(s,s*(1+Math.sin(T.t*3+w.tz)*.02),s)}
+ const P0=T.P,cam=T.cam,meD=by[S.active]||DINOS[0],tp=S.view==='tp';
+ if(isGuest3())mirrorWild(dt);else wildAI(dt);
+ updFriend(dt);
+ if(T.self)T.self.visible=tp;
  if(!B){
-  setTip(chaser);
   const k=T.keys;if(k.has('l'))P0.yaw-=1.9*dt;if(k.has('r'))P0.yaw+=1.9*dt;
   const mv=(k.has('u')?1:0)-(k.has('d')?.6:0);
   if(mv){P0.x=Math.max(-88,Math.min(88,P0.x+Math.cos(P0.yaw)*T.speed*dt*mv));P0.z=Math.max(-88,Math.min(88,P0.z+Math.sin(P0.yaw)*T.speed*dt*mv));T.bob+=dt*9}
-  const ey=T.eye+(mv?Math.sin(T.bob)*.08:0);
-  cam.position.set(P0.x,ey,P0.z);cam.lookAt(P0.x+Math.cos(P0.yaw)*10,ey-1.3,P0.z+Math.sin(P0.yaw)*10);
-  T.nearT-=dt;if(T.nearT<=0){T.nearT=.2;let best=null,bd=1e9;for(const w of T.wild){if(!w.g.visible)continue;const d=Math.hypot(w.g.position.x-P0.x,w.g.position.z-P0.z)-w.g.userData.reach;if(d<bd){bd=d;best=w}}setNear(bd<7?best:null)}
+  if(tp&&T.self){const s=T.self;s.position.set(P0.x,mv?Math.abs(Math.sin(T.bob))*.15:0,P0.z);s.rotation.y=-P0.yaw;s.rotation.x=0;
+   if(mv&&!T.drag)T.oy*=Math.max(0,1-dt*2.5);
+   camTP(P0.x+Math.cos(P0.yaw)*1.2,Math.max(1.2,T.eye*.75),P0.z+Math.sin(P0.yaw)*1.2,P0.yaw,(5+meD.sz*5)*T.oz)}
+  else{const ey=T.eye+(mv?Math.sin(T.bob)*.08:0);cam.position.set(P0.x,ey,P0.z);cam.lookAt(P0.x+Math.cos(P0.yaw)*10,ey-1.3,P0.z+Math.sin(P0.yaw)*10)}
+  T.nearT-=dt;if(T.nearT<=0){T.nearT=.2;
+   let best=null,bd=1e9;for(const w of T.wild){if(!w.g.visible||w.busy||w.frozen||w.hbusy)continue;const d=Math.hypot(w.g.position.x-P0.x,w.g.position.z-P0.z)-w.g.userData.reach;if(d<bd){bd=d;best=w}}
+   let nx=bd<7?best:null;
+   if(P&&P.mode==='3d'&&T.frG&&T.frG.visible&&P.fs&&P.fs.ph==='x'){const fd=Math.hypot(T.frG.position.x-P0.x,T.frG.position.z-P0.z)-T.frG.userData.reach;if(fd<5&&(!nx||fd<bd))nx='friend'}
+   setNear(nx);
+   const c=myChaser();
+   if(c)setTip(`Dikkat! ${c.w.d.name} seni kovalıyor (${Math.round(c.d)} m). Kaç ya da savaş!`,1);
+   else if(P&&P.asking)setTip('Arkadaşına sordun, cevap bekleniyor...');
+   else if(P&&P.mode==='3d'&&P.friend&&T.frG&&T.frG.visible)setTip(`${P.friend.nick} ${Math.round(Math.hypot(T.frG.position.x-P0.x,T.frG.position.z-P0.z))} m uzakta · W A S D ile yürü`);
+   else setTip('Yürü: W A S D ya da oklar · Bak: fareyle sürükle · V: arkadan gör');
+  }
  }else{
-  setTip(null);
   const w=B.party?T.pw:B.wild;
   if(w){
    let dx=w.bx-P0.x,dz=w.bz-P0.z;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
    const l=T.lunge.me,fwd=Math.sin(l*Math.PI)*2.2;T.lunge.me=Math.max(0,l-dt*3.5);T.hit.me=Math.max(0,T.hit.me-dt*2.5);
-   let ey=T.eye,roll=0;
-   if(B.me&&B.me.hp<=0){T.koT=Math.min(1,T.koT+dt*1.5);ey=T.eye*(1-T.koT*.65);roll=T.koT*.6}
-   cam.position.set(P0.x+dx*fwd,ey,P0.z+dz*fwd);
-   cam.lookAt(w.bx,Math.max(1,Math.min(ey,w.g.userData.hh*.8)),w.bz);if(roll)cam.rotateZ(roll);
+   const ko=!!(B.me&&B.me.hp<=0);
+   if(tp&&T.self){const s=T.self,fy=Math.atan2(dz,dx);s.position.set(P0.x+dx*fwd,0,P0.z+dz*fwd);s.rotation.y=-fy;s.rotation.x+=((ko?1.45:0)-s.rotation.x)*Math.min(1,dt*4);
+    camTP(P0.x+dx*len*.4,Math.max(1.4,T.eye*.7),P0.z+dz*len*.4,fy+.3,len*.4+(5+meD.sz*4)*T.oz)}
+   else{let ey=T.eye,roll=0;
+    if(ko){T.koT=Math.min(1,T.koT+dt*1.5);ey=T.eye*(1-T.koT*.65);roll=T.koT*.6}
+    cam.position.set(P0.x+dx*fwd,ey,P0.z+dz*fwd);
+    cam.lookAt(w.bx,Math.max(1,Math.min(ey,w.g.userData.hh*.8)),w.bz);if(roll)cam.rotateZ(roll)}
    animFoe(w,B.foe&&B.foe.hp<=0,dt,P0,P0.x,P0.z,'foe');
-   if(B.party&&T.pa){const a=T.pa;const ex=w.bx,ez=w.bz;let ax=a.bx-ex,az=a.bz-ez;
-    animFoe(a,B.ally&&B.ally.hp<=0,dt,P0,ex,ez,'ally')}
+   if(B.party&&T.pa)animFoe(T.pa,B.ally&&B.ally.hp<=0,dt,P0,w.bx,w.bz,'ally');
   }
  }
  if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.y+=(Math.random()-.5)*T.shake*.6;T.shake*=.92}
@@ -1088,13 +1311,14 @@ function loop3D(now){
   if(f.k==='spike'){if(f.t>0)f.m.scale.y=f.t<.25?Math.max(.01,f.t/.25):f.t>f.life-.3?Math.max(.01,(f.life-f.t)/.3):1;f.m.position.y=f.m.scale.y*1.2}
   if(f.k==='rock'&&f.m.position.y>.7){f.vy-=28*dt;f.m.position.y+=f.vy*dt;f.m.rotation.x+=dt*4;f.m.rotation.z+=dt*3;if(f.m.position.y<=.7){f.m.position.y=.7;T.shake=Math.max(T.shake,.6)}}
   if(f.t>f.life){T.scene.remove(f.m);return false}return true});
+ netSend(dt,P0);
  T.R.render(T.scene,cam);
 }
 
 /* ---------- boot ---------- */
 function start(data){
  if(data&&data.S)S=Object.assign(S,data.S);else{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.started)S=Object.assign(S,v)}catch(e){}}
- if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';
+ if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';if(S.view!=='tp')S.view='fp';viewLabel();
  renderTop();renderMaps();renderOpts();renderBg();
  if(S.started&&by[S.active]&&S.mode!=='3d')newBattle();else renderBattle();
  $('lobby').hidden=false;
