@@ -274,7 +274,7 @@ body.noscroll{overflow:hidden}
       <button class="btn b-sp" id="aSp">Özel Güç (E)<small id="spInfo">hazır</small></button>
       <button class="btn b-def" id="aDef">Savun (S)<small>az hasar al, iyileş</small></button>
     </div>
-    <div class="tbox" id="titan" hidden><b>TİTAN SALDIRILARI</b><div class="trow">
+    <div class="tbox" id="titan" hidden><b id="tHead">TİTAN SALDIRILARI</b><button class="btn b-t" id="goTitan" style="width:100%">Titan'a dönüş (T)<small>bu turunu kullanır</small></button><div class="trow" id="tRow">
       <button class="btn b-t" data-ti="1">Meteor Yağmuru (1)<small></small></button>
       <button class="btn b-t" data-ti="2">Lav Tsunamisi (2)<small></small></button>
       <button class="btn b-t" data-ti="3">Titan Kükremesi (3)<small></small></button>
@@ -635,7 +635,7 @@ function foeHpHtml(label){
 function renderBattle(){
  const party=B&&B.party;$('kr').hidden=S.active!=='kiyamet';
  $('modeTag').textContent=(party?'Parti · ':'')+(S.mode==='3d'?'3D':'2D')+' · '+MAPS[S.map].n+(party?'':' · '+DF().n);
- $('titan').hidden=!(B&&B.me&&B.me.titan);
+ $('titan').hidden=!(B&&B.me&&B.me.d.boss);
  if(!B){
   $('log').textContent=S.mode==='3d'?`${MAPS[S.map].n} haritasındasın. Etrafta dolaş, bir dinozorun yanına git ve savaş!`:'';
   $('aAtk').disabled=$('aDef').disabled=$('aSp').disabled=true;$('spInfo').textContent=S.active?SP[S.active].n:'';renderGoal();return}
@@ -735,9 +735,11 @@ function meteor2D(x,big){const m=document.createElement('div');m.className='met'
  m.addEventListener('animationend',()=>{if(m.classList.contains('boom'))m.remove();else m.classList.add('boom')});arena.appendChild(m);setTimeout(()=>m.remove(),1600)}
 function meteors(s){if(is3D()&&arena.classList.contains('m3d')){fx3D('meteor',s);return}if(!fxOnce('M'+sideOf(s),500))return;const f=sideOf(s)==='foe';for(let i=0;i<6;i++)setTimeout(()=>meteor2D((f?52:4)+Math.random()*40,true),i*110)}
 function lavaWave(s){if(is3D()&&arena.classList.contains('m3d')){fx3D('wave',s);return}if(!fxOnce('W',700))return;const w=document.createElement('div');w.className='wave';if(sideOf(s)!=='foe')w.style.transform='scaleX(-1)';arena.appendChild(w);setTimeout(()=>w.remove(),1500)}
-function renderTitan(lock){const on=!!(B&&B.me&&B.me.titan);$('titan').hidden=!on;if(!on)return;
+function renderTitan(lock){const boss=!!(B&&B.me&&B.me.d.boss),on=boss&&!!B.me.titan;$('titan').hidden=!boss;if(!boss)return;
+ $('goTitan').hidden=on;$('tRow').hidden=!on;$('tHead').textContent=on?'TİTAN SALDIRILARI':'TİTAN MODU';$('goTitan').disabled=lock;if(!on)return;
  $('titan').querySelectorAll('[data-ti]').forEach(b=>{const c=B.me.tc[+b.dataset.ti-1]||0;b.disabled=lock||c>0;b.querySelector('small').textContent=c>0?`${c} tur sonra`:'hazır!'})}
 $('titan').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(b&&!b.disabled)act('t'+b.dataset.ti)});
+$('goTitan').onclick=()=>act('titan');
 /* ---------- sound (made in the browser, no files) ---------- */
 const SND={ctx:null,on:true,last:{}};
 try{SND.on=localStorage.getItem('dino-snd')!=='0'}catch(e){}
@@ -776,7 +778,8 @@ function dealt(a,t,mult,noDodge){
 }
 function defend(x){x.def=.5;return `${x.d.name} savunmaya geçti ve ${heal(x,.08)} can kazandı.`}
 /* Kıyamet Rex gets furious when hurt and turns into the Titan */
-function maybeTitan(x){if(!x.d.boss||x.titan||x.hp<=0||x.hp>=x.max*.4)return;x.titan=1;const h=Math.round(x.max*.5);x.hp=Math.min(x.max,x.hp+h);ev(['T',x.key]);ev(['t',x.key,'+'+fmt(h)]);
+function maybeTitan(x){if(!x.d.boss||x.titan||x.hp<=0||x.hp>=x.max*.4)return;goTitan(x)}
+function goTitan(x){x.titan=1;const h=Math.round(x.max*.5);x.hp=Math.min(x.max,x.hp+h);ev(['T',x.key]);ev(['t',x.key,'+'+fmt(h)]);
  /* every enemy dinosaur comes back stronger: 1000 health, power 55, the fallen rise again */
  const foes=B.party?(P&&P.kind==='dost'&&(x.key==='H'||x.key==='G')?B.f.F:[]):(x===B.me?B.foes:[]);
  if(foes.length){for(const e of foes){e.hp=e.max=1000;e.pw=55;e.atkM=1;e.gone=0;e.fled=0;e.stun=0;e.bleed=null;e.rage=0;e.def=0;e.dodge=0;ev(['t',e.key,'Dirildi!'])}setTimeout(()=>banner('DÜŞMANLAR DİRİLDİ!'),900)}}
@@ -810,6 +813,7 @@ function act(k){
  const m=B.me,f=tgt(),all=B.foes.filter(alive);if(!f)return;let txt;
  if(k==='def')txt=defend(m);
  else if(k==='sp'){if(m.cd>0)return;const sp=SP[m.d.id];if(!LOUD.includes(m.d.id))ev(['b',sp.n+'!']);txt=sp.f(m,f,all);m.cd=cdOf(m.d)}
+ else if(k==='titan'){if(!m.d.boss||m.titan)return;goTitan(m);txt=`${m.d.name} çok sinirlendi ve Titan'a dönüştü!`}
  else if(k[0]==='t'){const i=+k[1]-1;if(!m.titan||!(i>=0&&i<3)||m.tc[i]>0)return;txt=titanMove(m,i,all)}
  else{const x=dealt(m,f,1);txt=x?`${m.d.name} ısırdı: ${x} hasar.`:`Iskaladın! ${f.d.name} kaçtı.`}
  earnTurn();
@@ -970,6 +974,7 @@ document.addEventListener('keydown',e=>{
  if(is3D()&&!B&&e.key==='Shift'){if(!e.repeat)toggleRun();return}
  if(is3D()&&!B){if(KM[k]){T.keys.add(KM[k]);e.preventDefault()}if((k==='f'||k===' '||k==='enter')&&T.near){e.preventDefault();nearAct()}return}
  if(k==='e')act('sp');else if(k==='a')act('atk');else if(k==='s')act('def');else if((k==='q'||k==='tab')&&B&&B.foes&&B.foes.length>1){e.preventDefault();cycleTarget()}else if(['1','2','3'].includes(k)&&B&&B.me&&B.me.titan)act('t'+k)
+ else if(k==='t'&&B&&B.me&&B.me.d.boss&&!B.me.titan)act('titan')
 });
 document.addEventListener('keyup',e=>{if(T){const k=KM[e.key.toLowerCase()];if(k)T.keys.delete(k)}});
 addEventListener('blur',()=>{if(T)T.keys.clear()});
@@ -1047,7 +1052,7 @@ function onPartyPeers(ch){
   if(P.role==='guest'){const c=pr.cfg;if(c&&typeof c==='object'){P.kind=c.kind==='rakip'?'rakip':'dost';P.mode=c.mode==='3d'?'3d':'2d';if(MAPS[c.map]&&c.map!==S.map){S.map=c.map;renderMaps();renderBg();if(T)buildWorld()}}}
   if(num(pr.ask)>P.askSeen){P.askSeen=num(pr.ask);onAsk(pr.ask)}
   if(num(pr.ans)>P.ansSeen){P.ansSeen=num(pr.ans);onAns(pr.ans)}
-  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def','t1','t2','t3'].includes(q.k))hostAct('G',q.k,+q.t||0)}
+  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def','t1','t2','t3','titan'].includes(q.k))hostAct('G',q.k,+q.t||0)}
    if(num(pr.kill)>P.killSeen){P.killSeen=num(pr.kill);killWild(+pr.kill.w)}
    const bw=+pr.bw||0;if(P.lastBw&&P.lastBw!==bw&&T){const w=T.wild.find(x=>x.id===P.lastBw);if(w){w.cool=12;w.chase=null;w.atk=0;w.hold=0}}P.lastBw=bw;fs.bw=bw}
   else{if(+pr.ex>P.exSeen){P.exSeen=+pr.ex;enterPartyExplore()}
@@ -1186,6 +1191,7 @@ function hostAct(key,k,ti){
  let txt;
  if(k==='def')txt=defend(x);
  else if(k==='sp'){if(x.cd>0)return;const sp=SP[x.d.id];if(!LOUD.includes(x.d.id))ev(['b',sp.n+'!']);txt=sp.f(x,t,enemies);x.cd=cdOf(x.d)}
+ else if(k==='titan'){if(!x.d.boss||x.titan)return;goTitan(x);txt=`${x.d.name} çok sinirlendi ve Titan'a dönüştü!`}
  else if(k[0]==='t'){const i=+k[1]-1;if(!x.titan||!(i>=0&&i<3)||x.tc[i]>0)return;txt=titanMove(x,i,enemies)}
  else{const d=dealt(x,t,1);txt=d?`${x.d.name} ısırdı: ${d} hasar.`:`${x.d.name} ıskaladı!`}
  if(key==='H')earnTurn();
@@ -1242,7 +1248,7 @@ function guestApply(st){
  renderBattle();if(B.over)partyFinish();
 }
 function guestReq(k){
- if(!B||B.over||B.turn!=='G'||P.waiting||B.me.hp<=0)return;if(k==='sp'&&B.me.cd>0)return;if(k[0]==='t'&&(!B.me.titan||B.me.tc[+k[1]-1]>0))return;
+ if(!B||B.over||B.turn!=='G'||P.waiting||B.me.hp<=0)return;if(k==='sp'&&B.me.cd>0)return;if(k==='titan'&&(!B.me.d.boss||B.me.titan))return;if(k!=='titan'&&k[0]==='t'&&(!B.me.titan||B.me.tc[+k[1]-1]>0))return;
  P.reqN=Math.max(P.reqN,P.lastReq)+1;P.waiting=true;earnTurn();
  P.r.presence({req:{n:P.reqN,k,t:B.t||0}}).catch(()=>{P.waiting=false});renderBattle();
  setTimeout(()=>{if(P&&P.waiting){P.waiting=false;renderBattle()}},4000);
