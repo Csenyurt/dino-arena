@@ -358,6 +358,8 @@ body.noscroll{overflow:hidden}
     <div class="maps" id="setCtrl"><button class="chip" data-ctrl="pad">Ok düğmeleri</button><button class="chip" data-ctrl="joy">Joystick</button></div>
     <label>3D'de bakış</label>
     <div class="maps" id="setView"><button class="chip" data-sv="fp">Gözünden</button><button class="chip" data-sv="tp">Arkadan</button></div>
+    <label>Düşman sayısı</label>
+    <div class="maps" id="setFn"><button class="chip" data-fn="mix">Karışık (1-3)</button><button class="chip" data-fn="1">Sadece 1</button></div>
     <label>Kıyamet Rex ile 10 dinozor savaşı</label>
     <div class="maps" id="setB10"><button class="chip" data-b10="1">Açık</button><button class="chip" data-b10="0">Kapalı</button></div>
     <label>Ses</label>
@@ -550,7 +552,7 @@ const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
 
 /* ---------- state ---------- */
-let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,ctrl:'pad',boss10:true};
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,ctrl:'pad',boss10:true,foeN:'mix'};
 const KEY='dino-arena-v1';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let B=null,tab='battle',T=null,P=null,EV=[];
@@ -568,7 +570,7 @@ function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.s
 function renderTop(){$('pts').textContent=fmt(S.points)}
 function earnTurn(){const b=Math.random()<.5?5:8;S.points+=b;save();renderTop();const p=$('plus');p.textContent='+'+b;p.classList.remove('go');void p.offsetWidth;p.classList.add('go')}
 const alive=x=>!!x&&x.hp>0&&!x.gone;
-function foeCount(me){if(me.id==='kiyamet'&&S.boss10!==false)return 10;const r=Math.random();return r<.5?1:r<.85?2:3}
+function foeCount(me){if(S.foeN==='1')return 1;if(me.id==='kiyamet'&&S.boss10!==false)return 10;const r=Math.random();return r<.5?1:r<.85?2:3}
 const groupScale=(me,n)=>me.id==='kiyamet'||n===1?1:n===2?.6:.45;
 /* the foes for one fight: near the player's strength; Kıyamet Rex always meets the strongest ones */
 function pickFoes(me,n,first){
@@ -873,7 +875,7 @@ let armed=false;$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textCon
 
 /* ---------- maps, options, lobby, admin ---------- */
 function renderMaps(){const h=Object.entries(MAPS).map(([id,m])=>`<button class="chip" data-map="${id}" aria-pressed="${S.map===id}">${m.n}</button>`).join('');$('maps').innerHTML='<b>Harita:</b>'+h;$('lobbyMaps').innerHTML=h;const pm=$('pMaps');if(pm)pm.innerHTML=h}
-function renderOpts(){const h=Object.entries(DIFF).map(([id,d])=>`<button class="chip" data-diff="${id}" aria-pressed="${S.diff===id}">${d.n}</button>`).join('')+`<button class="chip real" data-real="1" aria-pressed="${!!S.real}">Gerçek dinozor gibi davransın: ${S.real?'Açık':'Kapalı'}</button>`;
+function renderOpts(){const h=Object.entries(DIFF).map(([id,d])=>`<button class="chip" data-diff="${id}" aria-pressed="${S.diff===id}">${d.n}</button>`).join('')+`<button class="chip real" data-real="1" aria-pressed="${!!S.real}">Gerçek dinozor gibi davransın: ${S.real?'Açık':'Kapalı'}</button><button class="chip real" data-foen="1" aria-pressed="${S.foeN==='1'}">Sadece 1 düşman: ${S.foeN==='1'?'Açık':'Kapalı'}</button>`;
  $('opts').innerHTML='<b>Zorluk:</b>'+h;$('lobbyOpts').innerHTML=h}
 function renderBg(){$('bgs').innerHTML=bg2D(S.map)}
 function setMap(id){S.map=id;save();renderMaps();renderBg();if(T){buildWorld();if(S.mode==='3d'&&!B)enterExplore()}if(P)hostCfg();renderBattle()}
@@ -881,6 +883,7 @@ document.addEventListener('click',e=>{
  const m=e.target.closest('[data-map]');if(m){if(P&&P.role==='guest')return;setMap(m.dataset.map);return}
  const d=e.target.closest('[data-diff]');if(d){S.diff=d.dataset.diff;save();renderOpts();renderBattle();return}
  if(e.target.closest('[data-real]')){S.real=!S.real;save();renderOpts();return}
+ if(e.target.closest('[data-foen]')){S.foeN=S.foeN==='1'?'mix':'1';save();renderOpts();if(!$('settings').hidden)renderSet();return}
 });
 $('lobbyArt').innerHTML=dino(by.rex,false)+dino(by.trike,true);
 $('toLobby').onclick=()=>{$('lobby').hidden=false};
@@ -925,6 +928,7 @@ function applyCtrl(){$('pad').hidden=S.ctrl==='joy';$('joy').hidden=S.ctrl!=='jo
 function renderSet(){
  $('setCtrl').querySelectorAll('[data-ctrl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ctrl===S.ctrl));
  $('setView').querySelectorAll('[data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===S.view));
+ $('setFn').querySelectorAll('[data-fn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fn===(S.foeN==='1'?'1':'mix')));
  $('setB10').querySelectorAll('[data-b10]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.b10==='1')===(S.boss10!==false)));
  $('setSnd').querySelectorAll('[data-ss]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.ss==='1')===SND.on));
 }
@@ -933,6 +937,7 @@ $('setBtn').onclick=openSet;$('openSet').onclick=openSet;$('setClose').onclick=(
 $('settings').addEventListener('click',e=>{
  const c=e.target.closest('[data-ctrl]');if(c){S.ctrl=c.dataset.ctrl;save();applyCtrl()}
  const v=e.target.closest('[data-sv]');if(v&&v.dataset.sv!==S.view)toggleView();
+ const fn=e.target.closest('[data-fn]');if(fn){S.foeN=fn.dataset.fn;save();renderOpts()}
  const t=e.target.closest('[data-b10]');if(t){S.boss10=t.dataset.b10==='1';save();syncB10()}
  const n=e.target.closest('[data-ss]');if(n&&(n.dataset.ss==='1')!==SND.on)$('sndBtn').click();
  renderSet();
@@ -1086,7 +1091,7 @@ function hostStartMatch(kind,foeD,wid){
  const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);
  let F=[],boss=false;
  if(kind==='dost'){
-  boss=(H.d.boss||G.d.boss)&&S.boss10!==false;const n=boss?10:2,L=foeD?[foeD]:[];
+  boss=(H.d.boss||G.d.boss)&&S.boss10!==false&&S.foeN!=='1';const n=S.foeN==='1'?1:boss?10:2,L=foeD?[foeD]:[];
   const avg=(power(H.d)+power(G.d))/2,base=DINOS.filter(d=>!d.secret);
   const pool=boss?base.sort((a,b)=>power(b)-power(a)).slice(0,6):base.sort((a,b)=>Math.abs(power(a)-avg)-Math.abs(power(b)-avg)).slice(0,4);
   while(L.length<n)L.push(pool[Math.floor(Math.random()*pool.length)]);
