@@ -923,7 +923,7 @@ $('viewBtn').onclick=()=>toggleView();
 let drag=null;const cv=$('c3d');
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};if(T)T.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag||!T)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
- if(S.view==='tp'){T.oy-=dx*.008;T.op=Math.max(.05,Math.min(1.3,T.op+dy*.006))}else if(!B)T.P.yaw+=dx*.006});
+ if(S.view==='tp'){T.oy+=dx*.008;T.op=Math.max(.05,Math.min(1.3,T.op+dy*.006))}else if(!B)T.P.yaw+=dx*.006});
 const dragEnd=e=>{if(drag&&e&&e.type==='pointerup'&&B&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<7)pick3D(e.clientX,e.clientY);drag=null;if(T)T.drag=0};cv.addEventListener('pointerup',dragEnd);cv.addEventListener('pointercancel',dragEnd);
 cv.addEventListener('wheel',e=>{if(!T||S.view!=='tp')return;e.preventDefault();T.oz=Math.max(.5,Math.min(2.2,T.oz*(e.deltaY>0?1.1:.9)))},{passive:false});
 
