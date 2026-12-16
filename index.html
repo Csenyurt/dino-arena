@@ -116,6 +116,13 @@ body.noscroll{overflow:hidden}
 .btn:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
 .b-go{background:var(--lava);color:#2a0d00;padding:12px 22px;min-height:52px}
 .b-party{background:var(--green);color:#0e2205}
+.kr{margin-top:10px;background:var(--panel);border:2px solid var(--lava);border-radius:16px;padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) 7em;gap:8px 12px;align-items:center}
+.kr label{font-weight:900;color:var(--gold)}
+.kr input[type=range]{width:100%;height:32px;accent-color:var(--lava)}
+.kr input[type=number]{font:inherit;font-size:16px;width:100%;padding:8px;border-radius:10px;border:2px solid var(--line);background:#120806;color:var(--ink)}
+.krp{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+#v-battle.full .kr{margin-top:0;padding:6px 10px}#v-battle.full .krp{display:none}
+@media(max-width:600px){.kr{grid-template-columns:minmax(0,1fr) 6em}.kr label{grid-column:1/-1}}
 .goal{margin-top:16px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
 .goal svg{width:90px;height:62px;grid-row:span 2}
 .goal .bar i{background:linear-gradient(90deg,var(--lava),var(--gold))}
@@ -220,6 +227,12 @@ body.noscroll{overflow:hidden}
       <button class="btn b-atk" id="aAtk">Saldır (A)<small>normal ısırık</small></button>
       <button class="btn b-sp" id="aSp">Özel Güç (E)<small id="spInfo">hazır</small></button>
       <button class="btn b-def" id="aDef">Savun (S)<small>az hasar al, iyileş</small></button>
+    </div>
+    <div class="kr" id="kr" hidden>
+      <label for="krR">Kıyamet Rex gücü</label>
+      <input type="range" id="krR" min="0" max="1000" aria-label="Kıyamet Rex gücü">
+      <input type="number" id="krN" min="10" max="10000" aria-label="Güç sayısı">
+      <div class="krp"><button class="chip" data-kr="10">10</button><button class="chip" data-kr="80">80</button><button class="chip" data-kr="100">100</button><button class="chip" data-kr="1000">1.000</button><button class="chip" data-kr="10000">10.000</button></div>
     </div>
     <div class="goal" id="goal"></div>
   </section>
@@ -455,7 +468,7 @@ const SP={
  stego:{n:'Diken Kuyruk',k:'2 kat + hasar yansıtır',f:(a,t)=>{a.reflect=1;return `Diken kuyruk: ${dealt(a,t,2)} hasar! Sıradaki saldırıyı geri yansıtacak.`}},
  anky:{n:'Topuz Kuyruk',k:'1,8 kat + sersemletir',f:(a,t)=>{ev(['q']);const x=dealt(a,t,1.8);if(x)t.stun=1;return `Topuz kuyruk: ${x} hasar, rakip sersemledi!`}},
  trike:{n:'Boynuz Hücumu',k:'2,5 kat boynuz darbesi',f:(a,t)=>`Üç boynuzla hücum: ${dealt(a,t,2.5)} hasar!`},
- allo:{n:'Pusu',k:'2 kat + 3 tur kanama',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.bleed={n:3,v:Math.round(a.d.atk*.4)};return `Pusudan saldırdı: ${x} hasar, rakip kanıyor!`}},
+ allo:{n:'Pusu',k:'2 kat + 3 tur kanama',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.bleed={n:3,v:Math.round((a.pw||a.d.atk)*.4)};return `Pusudan saldırdı: ${x} hasar, rakip kanıyor!`}},
  carno:{n:'Boğa Toslaması',k:'2 kat + sersemletir',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.stun=1;return `Boynuzlarla tosladı: ${x} hasar, rakip sersemledi!`}},
  rex:{n:'Kral Kükremesi',k:'3 kat dev ısırık',f:(a,t)=>{ev(['b','ROOOAAARR!']);ev(['q']);return `Kralın ısırığı: ${dealt(a,t,3)} hasar!`}},
  giga:{n:'Dev Pençe',k:'2,6 kat + can kazanır',f:(a,t)=>{const x=dealt(a,t,2.6);return `Dev pençe: ${x} hasar ve ${heal(a,.15)} can!`}},
@@ -468,7 +481,7 @@ const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
 
 /* ---------- state ---------- */
-let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp'};
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80};
 const KEY='dino-arena-v1';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let B=null,tab='battle',T=null,P=null,EV=[];
@@ -479,7 +492,8 @@ const rew=d=>Math.round(reward(d)*DF().rw/10)*10;
 const roll=x=>Math.max(1,Math.round(x*(.8+Math.random()*.4)));
 const is3D=()=>S.mode==='3d'&&!!T;
 const arena=$('arena');
-const mk=(d,key,bot)=>{const m=bot?DF().m:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
+const myPw=d=>d.id==='kiyamet'?S.krPower:d.atk;
+const mk=(d,key,bot,pw)=>{const m=bot?DF().m:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,pw:pw||d.atk,cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
 function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.secret&&d.id!==me.id).sort((a,b)=>Math.abs(power(a)-p)-Math.abs(power(b)-p))}
 
 function renderTop(){$('pts').textContent=fmt(S.points)}
@@ -489,7 +503,7 @@ function newBattle(){
  let pool=all.filter(d=>power(d)>=p*.6&&power(d)<=p*1.35);
  if(!pool.length)pool=all.slice(0,3);
  const foe=pool[Math.floor(Math.random()*pool.length)];
- B={me:mk(me,'me'),foe:mk(foe,'foe',true),busy:false,over:false,log:`Vahşi bir ${foe.name} çıktı! Kazanırsan +${fmt(rew(foe))} puan.`};
+ B={me:mk(me,'me',false,myPw(me)),foe:mk(foe,'foe',true),busy:false,over:false,log:`Vahşi bir ${foe.name} çıktı! Kazanırsan +${fmt(rew(foe))} puan.`};
  $('fMe').className='fighter f-me';$('fFoe').className='fighter f-foe';$('fAlly').hidden=true;
  $('fMe').innerHTML=dino(me,false);$('fFoe').innerHTML=dino(foe,true);
  $('result').hidden=true;arena.classList.remove('exploring');
@@ -499,9 +513,9 @@ function nextFight(){
  if(P){P.r.presence({dino:S.active}).catch(()=>{});renderPartyLobby();if(P.mode==='3d'&&T&&!B&&arena.classList.contains('m3d'))enterExplore();return}
  if(S.mode==='3d'){if(T)enterExplore();else applyMode()}else newBattle()}
 function hpCard(x,label){const pct=Math.max(0,x.hp/x.max*100);const tg=[x.stun?'Sersem':'',x.dodge?'Kaçacak':'',x.def?'Kalkan':'',x.reflect?'Yansıtıyor':'',x.bleed&&x.bleed.n?'Kanıyor':'',x.rage?'Öfkeli':''].filter(Boolean).join(' · ');
- return `<div class="nm">${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}<span>Güç ${Math.round(x.d.atk*(x.atkM||1))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${Math.max(0,x.hp)} / ${x.max}</div><div class="tags">${tg}</div>`}
+ return `<div class="nm">${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}<span>Güç ${fmt(Math.round((x.pw||x.d.atk)*(x.atkM||1)))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${Math.max(0,x.hp)} / ${x.max}</div><div class="tags">${tg}</div>`}
 function renderBattle(){
- const party=B&&B.party;
+ const party=B&&B.party;$('kr').hidden=S.active!=='kiyamet';
  $('modeTag').textContent=(party?'Parti · ':'')+(S.mode==='3d'?'3D':'2D')+' · '+MAPS[S.map].n+(party?'':' · '+DF().n);
  if(!B){
   $('log').textContent=S.mode==='3d'?`${MAPS[S.map].n} haritasındasın. Etrafta dolaş, bir dinozorun yanına git ve savaş!`:'';
@@ -553,7 +567,7 @@ function dealt(a,t,mult,noDodge){
  ev(['l',a.key]);
  if(t.dodge&&!noDodge){t.dodge=0;ev(['t',t.key,'Kaçtı!']);return 0}
  if(noDodge)t.dodge=0;
- let dmg=roll(a.d.atk*(a.atkM||1)*(a.rage?1.3:1)*mult);
+ let dmg=roll((a.pw||a.d.atk)*(a.atkM||1)*(a.rage?1.3:1)*mult);
  if(t.def){dmg=Math.max(1,Math.round(dmg*t.def));t.def=0}
  t.hp-=dmg;ev(['h',t.key,dmg]);
  if(t.reflect){const r=Math.round(dmg*.5);a.hp-=r;t.reflect=0;ev(['t',a.key,'-'+r])}
@@ -662,6 +676,19 @@ $('unlock').onclick=()=>{
  $('adMsg').textContent='Kıyamet Rex açıldı ve savaşa hazır!';nextFight();
 };
 
+/* ---------- Kıyamet Rex power ---------- */
+const k2t=v=>Math.round(Math.log(v/10)/Math.log(1000)*1000),t2k=t=>Math.round(10*Math.pow(1000,t/1000));
+function syncKr(){$('krR').value=k2t(S.krPower);$('krN').value=S.krPower;$('kr').hidden=S.active!=='kiyamet'}
+function setKr(v){
+ v=Math.max(10,Math.min(10000,Math.round(+v||80)));S.krPower=v;save();syncKr();
+ if(B&&!B.party&&B.me&&B.me.d.id==='kiyamet')B.me.pw=v;
+ if(B&&B.party&&P&&P.role==='host'&&B.f.H.d.id==='kiyamet'&&!B.over){B.f.H.pw=v;publish()}
+ if(P)P.r.presence({kp:v}).catch(()=>{});
+ if(B)renderBattle();
+}
+$('krR').addEventListener('input',e=>setKr(t2k(+e.target.value)));
+$('krN').addEventListener('change',e=>setKr(e.target.value));
+$('kr').addEventListener('click',e=>{const b=e.target.closest('[data-kr]');if(b)setKr(+b.dataset.kr)});
 /* ---------- full screen ---------- */
 let fsNative=false;
 function setFull(on){$('v-battle').classList.toggle('full',on);document.body.classList.toggle('noscroll',on);$('fsBtn').textContent=on?'Tam ekrandan çık':'Tam ekran'}
@@ -737,7 +764,7 @@ async function partyEnter(code,role){
  const room=wsRoom();
  let r;try{r=await room.join('dino-'+code.toLowerCase())}catch(e){$('pMsg0').textContent='Partiye bağlanılamadı. Biraz sonra tekrar dene.';return}
  P={r,code,role,myKey:role==='host'?'H':'G',kind:'dost',mode:S.mode==='3d'?'3d':'2d',prevMode:S.mode,n:0,seen:0,reqN:0,lastReq:0,match:0,visMatch:-1,friend:null,had:false,paid:-1,shown:-1,waiting:false,ph:'',fs:null,frPeer:null,askSeen:0,ansSeen:0,killSeen:0,lastBw:0,exSeen:0,ex:0,asking:null};
- r.presence({role,nick,dino:S.active,cfg:role==='host'?cfg():null}).catch(()=>{});
+ r.presence({role,nick,dino:S.active,kp:S.krPower,cfg:role==='host'?cfg():null}).catch(()=>{});
  r.onPeers(onPartyPeers,()=>partyLost());
  $('pMain').hidden=true;$('pLobby').hidden=false;renderPartyLobby();
 }
@@ -746,7 +773,8 @@ function hostCfg(){if(P&&P.role==='host')P.r.presence({cfg:cfg()}).catch(()=>{})
 function onPartyPeers(ch){
  if(!P)return;
  const fr=ch.peers.find(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest')&&p.presence.role!==P.role)||null;
- if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null};
+ if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null,kp:Math.max(10,Math.min(10000,Math.round(+pr.kp||80)))};
+  if(P.role==='host'&&B&&B.party&&!B.over&&B.f.G&&B.f.G.d.id==='kiyamet'&&B.f.G.pw!==P.friend.kp){B.f.G.pw=P.friend.kp;publish()}
   const num=o=>o&&typeof o==='object'?(+o.n||0):0;
   if(P.frPeer!==fr.peer){P.frPeer=fr.peer;P.askSeen=num(pr.ask);P.ansSeen=num(pr.ans);P.killSeen=num(pr.kill);P.lastBw=0;
    if(P.role==='guest'&&pr.st&&typeof pr.st==='object'&&pr.st.over)P.seen=Math.max(P.seen,+pr.st.n||0)}
@@ -797,7 +825,7 @@ function pickBoss(H,G){const avg=(power(H.d)+power(G.d))/2;const c=DINOS.filter(
 function hostStartMatch(kind,foeD,wid){
  if(!P||P.role!=='host'||!P.friend||!P.friend.dino)return;
  P.kind=kind;P.match++;EV=[];P.asking=null;
- const H=mk(by[S.active],'H'),G=mk(by[P.friend.dino],'G');let F=null;
+ const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);let F=null;
  if(kind==='dost'){F=mk(foeD||pickBoss(H,G),'F',true);F.hp=F.max=Math.round(F.max*(foeD?1.6:1.8))}
  B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,wid:wid||0,log:kind==='dost'?(foeD?`${S.nick||'Oyuncu'} ve ${fnick()} birlikte ${F.d.name} ile savaşıyor!`:`Dev bir ${F.d.name} geldi! Birlikte yenin.`):`${S.nick||'Oyuncu'} ile ${fnick()} karşı karşıya!`};
  mapRoles();enterPartyView();publish();
@@ -914,8 +942,8 @@ function partyFoe(){
  if(r.flee){B.over='fled';B.log=r.txt;publish();partyFinish();return}
  B.log=r.txt;advance();
 }
-function serF(x){return x?{id:x.d.id,k:x.key,hp:x.hp,mx:x.max,m:x.atkM,cd:x.cd,df:x.def,dg:x.dodge,sn:x.stun,rf:x.reflect,bl:x.bleed?[x.bleed.n,x.bleed.v]:0,rg:x.rage||0}:null}
-function deF(o,key){if(!o||typeof o!=='object'||!by[o.id])return null;const n=v=>+v||0;return {d:by[o.id],key,hp:n(o.hp),max:n(o.mx)||by[o.id].hp,atkM:n(o.m)||1,cd:n(o.cd),def:n(o.df),dodge:n(o.dg),stun:n(o.sn),reflect:n(o.rf),bleed:Array.isArray(o.bl)?{n:n(o.bl[0]),v:n(o.bl[1])}:null,rage:n(o.rg)}}
+function serF(x){return x?{id:x.d.id,k:x.key,hp:x.hp,mx:x.max,m:x.atkM,pw:x.pw,cd:x.cd,df:x.def,dg:x.dodge,sn:x.stun,rf:x.reflect,bl:x.bleed?[x.bleed.n,x.bleed.v]:0,rg:x.rage||0}:null}
+function deF(o,key){if(!o||typeof o!=='object'||!by[o.id])return null;const n=v=>+v||0;return {d:by[o.id],key,hp:n(o.hp),max:n(o.mx)||by[o.id].hp,atkM:n(o.m)||1,pw:Math.min(10000,n(o.pw))||by[o.id].atk,cd:n(o.cd),def:n(o.df),dodge:n(o.dg),stun:n(o.sn),reflect:n(o.rf),bleed:Array.isArray(o.bl)?{n:n(o.bl[0]),v:n(o.bl[1])}:null,rage:n(o.rg)}}
 function publish(){
  if(!P||P.role!=='host')return;P.n++;
  const st={n:P.n,m:P.match,kind:P.kind,mode:P.mode,map:S.map,turn:B.turn,over:B.over,busy:B.busy?1:0,log:String(B.log).slice(-300),ev:EV.splice(0).slice(-14),f:{H:serF(B.f.H),G:serF(B.f.G),F:serF(B.f.F)}};
@@ -1066,7 +1094,7 @@ function enterExplore(){
 function startFight(w,attacked){
  const me=by[S.active],P0=T.P;
  hideAsk();
- B={me:mk(me,'me'),foe:mk(w.d,'foe',true),busy:false,over:false,wild:w,log:attacked?`${w.d.name} sana saldırdı! Kazanırsan +${fmt(rew(w.d))} puan.`:`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rew(w.d))} puan.`};
+ B={me:mk(me,'me',false,myPw(me)),foe:mk(w.d,'foe',true),busy:false,over:false,wild:w,log:attacked?`${w.d.name} sana saldırdı! Kazanırsan +${fmt(rew(w.d))} puan.`:`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rew(w.d))} puan.`};
  w.busy=true;w.chase=null;T.keys.clear();T.near=null;$('near').hidden=true;
  if(attacked){P0.yaw=Math.atan2(w.g.position.z-P0.z,w.g.position.x-P0.x);banner('SALDIRI!')}
  const D=w.g.userData.reach+3+me.sz*1.5;
@@ -1337,7 +1365,7 @@ function loop3D(now){
 /* ---------- boot ---------- */
 function start(data){
  if(data&&data.S)S=Object.assign(S,data.S);else{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.started)S=Object.assign(S,v)}catch(e){}}
- if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';if(S.view!=='tp')S.view='fp';viewLabel();
+ if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';if(S.view!=='tp')S.view='fp';viewLabel();S.krPower=Math.max(10,Math.min(10000,Math.round(+S.krPower||80)));syncKr();
  renderTop();renderMaps();renderOpts();renderBg();
  if(S.started&&by[S.active]&&S.mode!=='3d')newBattle();else renderBattle();
  $('lobby').hidden=false;
