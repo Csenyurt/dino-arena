@@ -283,7 +283,7 @@ body.noscroll{overflow:hidden}
       <label for="krR">Kıyamet Rex gücü</label>
       <input type="range" id="krR" min="0" max="1000" aria-label="Kıyamet Rex gücü">
       <input type="number" id="krN" min="10" max="10000" aria-label="Güç sayısı">
-      <div class="krp"><button class="chip" data-kr="10">10</button><button class="chip" data-kr="80">80</button><button class="chip" data-kr="100">100</button><button class="chip" data-kr="1000">1.000</button><button class="chip" data-kr="10000">10.000</button></div>
+      <div class="krp"><button class="chip" data-kr="10">10</button><button class="chip" data-kr="80">80</button><button class="chip" data-kr="100">100</button><button class="chip" data-kr="1000">1.000</button><button class="chip" data-kr="10000">10.000</button><button class="chip real" id="b10" aria-pressed="true">10 dinozor: Açık</button></div>
     </div>
     <div class="goal" id="goal"></div>
   </section>
@@ -358,6 +358,8 @@ body.noscroll{overflow:hidden}
     <div class="maps" id="setCtrl"><button class="chip" data-ctrl="pad">Ok düğmeleri</button><button class="chip" data-ctrl="joy">Joystick</button></div>
     <label>3D'de bakış</label>
     <div class="maps" id="setView"><button class="chip" data-sv="fp">Gözünden</button><button class="chip" data-sv="tp">Arkadan</button></div>
+    <label>Kıyamet Rex ile 10 dinozor savaşı</label>
+    <div class="maps" id="setB10"><button class="chip" data-b10="1">Açık</button><button class="chip" data-b10="0">Kapalı</button></div>
     <label>Ses</label>
     <div class="maps" id="setSnd"><button class="chip" data-ss="1">Açık</button><button class="chip" data-ss="0">Kapalı</button></div>
     <button class="btn b-adm" id="setClose">Kapat</button>
@@ -548,7 +550,7 @@ const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
 
 /* ---------- state ---------- */
-let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,ctrl:'pad'};
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,ctrl:'pad',boss10:true};
 const KEY='dino-arena-v1';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let B=null,tab='battle',T=null,P=null,EV=[];
@@ -566,7 +568,7 @@ function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.s
 function renderTop(){$('pts').textContent=fmt(S.points)}
 function earnTurn(){const b=Math.random()<.5?5:8;S.points+=b;save();renderTop();const p=$('plus');p.textContent='+'+b;p.classList.remove('go');void p.offsetWidth;p.classList.add('go')}
 const alive=x=>!!x&&x.hp>0&&!x.gone;
-function foeCount(me){if(me.id==='kiyamet')return 10;const r=Math.random();return r<.5?1:r<.85?2:3}
+function foeCount(me){if(me.id==='kiyamet'&&S.boss10!==false)return 10;const r=Math.random();return r<.5?1:r<.85?2:3}
 const groupScale=(me,n)=>me.id==='kiyamet'||n===1?1:n===2?.6:.45;
 /* the foes for one fight: near the player's strength; Kıyamet Rex always meets the strongest ones */
 function pickFoes(me,n,first){
@@ -579,7 +581,7 @@ const rewF=x=>Math.round(rew(x.d)*(x.sc||1)/(x.fled?20:10))*10;
 const rewAll=()=>B.foes.reduce((s,x)=>s+Math.round(rew(x.d)*(x.sc||1)/10)*10,0);
 function introLog(){const n=B.foes.length,r=fmt(rewAll());
  if(n===1)return `Vahşi bir ${B.foes[0].d.name} çıktı! Kazanırsan +${r} puan.`;
- return B.me.d.boss?`BOSS savaşı! ${n} dinozor Kıyamet Rex'e karşı! Hepsini yenersen +${r} puan.`:`${n} dinozor birden saldırıyor! Hepsini yenersen +${r} puan.`}
+ return B.me.d.boss&&n>=10?`BOSS savaşı! ${n} dinozor Kıyamet Rex'e karşı! Hepsini yenersen +${r} puan.`:`${n} dinozor birden saldırıyor! Hepsini yenersen +${r} puan.`}
 function newBattle(){
  hellOff();
  const me=by[S.active],n=foeCount(me),list=pickFoes(me,n),sc=groupScale(me,n);
@@ -902,7 +904,9 @@ $('unlock').onclick=()=>{
 
 /* ---------- Kıyamet Rex power ---------- */
 const k2t=v=>Math.round(Math.log(v/10)/Math.log(1000)*1000),t2k=t=>Math.round(10*Math.pow(1000,t/1000));
-function syncKr(){$('krR').value=k2t(S.krPower);$('krN').value=S.krPower;$('kr').hidden=S.active!=='kiyamet'}
+function syncB10(){const on=S.boss10!==false;$('b10').setAttribute('aria-pressed',on);$('b10').textContent='10 dinozor: '+(on?'Açık':'Kapalı')}
+$('b10').onclick=()=>{S.boss10=S.boss10===false;save();syncB10();if(!$('settings').hidden)renderSet()};
+function syncKr(){syncB10();$('krR').value=k2t(S.krPower);$('krN').value=S.krPower;$('kr').hidden=S.active!=='kiyamet'}
 function setKr(v){
  v=Math.max(10,Math.min(10000,Math.round(+v||80)));S.krPower=v;save();syncKr();
  if(B&&!B.party&&B.me&&B.me.d.id==='kiyamet')B.me.pw=v;
@@ -921,6 +925,7 @@ function applyCtrl(){$('pad').hidden=S.ctrl==='joy';$('joy').hidden=S.ctrl!=='jo
 function renderSet(){
  $('setCtrl').querySelectorAll('[data-ctrl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ctrl===S.ctrl));
  $('setView').querySelectorAll('[data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===S.view));
+ $('setB10').querySelectorAll('[data-b10]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.b10==='1')===(S.boss10!==false)));
  $('setSnd').querySelectorAll('[data-ss]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.ss==='1')===SND.on));
 }
 function openSet(){$('lobby').hidden=true;$('settings').hidden=false;renderSet()}
@@ -928,6 +933,7 @@ $('setBtn').onclick=openSet;$('openSet').onclick=openSet;$('setClose').onclick=(
 $('settings').addEventListener('click',e=>{
  const c=e.target.closest('[data-ctrl]');if(c){S.ctrl=c.dataset.ctrl;save();applyCtrl()}
  const v=e.target.closest('[data-sv]');if(v&&v.dataset.sv!==S.view)toggleView();
+ const t=e.target.closest('[data-b10]');if(t){S.boss10=t.dataset.b10==='1';save();syncB10()}
  const n=e.target.closest('[data-ss]');if(n&&(n.dataset.ss==='1')!==SND.on)$('sndBtn').click();
  renderSet();
 });
@@ -1080,7 +1086,7 @@ function hostStartMatch(kind,foeD,wid){
  const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);
  let F=[],boss=false;
  if(kind==='dost'){
-  boss=H.d.boss||G.d.boss;const n=boss?10:2,L=foeD?[foeD]:[];
+  boss=(H.d.boss||G.d.boss)&&S.boss10!==false;const n=boss?10:2,L=foeD?[foeD]:[];
   const avg=(power(H.d)+power(G.d))/2,base=DINOS.filter(d=>!d.secret);
   const pool=boss?base.sort((a,b)=>power(b)-power(a)).slice(0,6):base.sort((a,b)=>Math.abs(power(a)-avg)-Math.abs(power(b)-avg)).slice(0,4);
   while(L.length<n)L.push(pool[Math.floor(Math.random()*pool.length)]);
