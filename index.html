@@ -75,8 +75,21 @@ body.noscroll{overflow:hidden}
 .fighter{position:absolute;bottom:5%;width:44%;aspect-ratio:220/150;transition:transform .25s}
 .fighter svg{width:100%;height:100%;overflow:visible}
 .f-me{left:2%}.f-foe{right:2%}.f-ally{left:24%;bottom:22%;width:30%}
-.f-me.lunge,.f-ally.lunge{transform:translateX(14%)}.f-foe.lunge{transform:translateX(-14%)}
+.f-me.lunge,.f-ally.lunge{transform:translateX(14%) rotate(-6deg)}.f-foe.lunge{transform:translateX(-14%) rotate(6deg)}
+.f-foe{cursor:pointer;transition:transform .25s,opacity .5s}.f-foe.tg svg{filter:drop-shadow(0 0 5px #ffd04a) drop-shadow(0 0 2px #ffd04a)}
 .hit{animation:shake .35s}
+.chomp{position:absolute;width:clamp(58px,9vw,96px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:6;animation:chompFade .6s forwards}
+.chomp svg{width:100%;height:100%;overflow:visible}
+.chomp .up{animation:jawU .3s ease-in forwards}.chomp .lo{animation:jawL .3s ease-in forwards}
+@keyframes jawU{from{transform:translateY(-28px)}to{transform:translateY(0)}}
+@keyframes jawL{from{transform:translateY(28px)}to{transform:translateY(0)}}
+@keyframes chompFade{0%,60%{opacity:1}100%{opacity:0}}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 42%;gap:6px;align-items:center;width:100%;background:none;border:0;border-radius:8px;padding:3px 5px;margin-top:2px;font:800 13px Nunito,sans-serif;text-align:left;color:var(--ink);cursor:pointer}
+.frow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow i{display:block;height:8px;background:#120806;border-radius:4px;overflow:hidden}.frow i b{display:block;height:100%;background:var(--green)}
+.frow.on{background:rgba(255,106,26,.35);outline:2px solid var(--lava)}.frow.dead{opacity:.4}
+.hp.foe{max-height:calc(100% - 70px);overflow:auto}
+.boss{font:900 11px Nunito,sans-serif;font-style:normal;background:var(--red);color:#fff;border-radius:6px;padding:1px 6px;letter-spacing:.04em;vertical-align:2px}
 .ko{opacity:.25;transform:rotate(8deg) translateY(10%)!important;transition:all .6s}
 @keyframes shake{0%,100%{translate:0}25%{translate:-8px}50%{translate:8px}75%{translate:-4px}}
 .quake{animation:quake .9s}
@@ -137,7 +150,7 @@ body.noscroll{overflow:hidden}
 .card .sp{font-size:14px;background:#3d2312;border-radius:10px;padding:6px 10px}
 .card .sp b{color:var(--gold)}
 .badge{position:absolute;top:18px;left:18px;background:var(--lava);color:#2a0d00;font-weight:900;font-size:13px;border-radius:999px;padding:3px 10px}
-.stat{display:grid;grid-template-columns:4.2em 1fr 2.4em;gap:8px;align-items:center;font-size:14px}
+.stat{display:grid;grid-template-columns:4.2em 1fr 3.4em;gap:8px;align-items:center;font-size:14px}
 .stat .bar{height:9px;margin:0}
 .stat .bar i{background:var(--lava2)}
 .stat b{text-align:right;font-variant-numeric:tabular-nums}
@@ -181,7 +194,7 @@ body.noscroll{overflow:hidden}
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="tl"><h1>Dino Arena</h1><button class="pill" id="toLobby">Lobi</button><button class="pill party" id="topParty">Parti</button></div>
+    <div class="tl"><h1>Dino Arena</h1><button class="pill" id="toLobby">Lobi</button><button class="pill party" id="topParty">Parti</button><button class="pill" id="sndBtn">Ses: Açık</button></div>
     <div class="score" title="Kemik puanın">
       <svg viewBox="0 0 44 22" id="boneTop"></svg>
       <div><b id="pts">0</b><small>kemik puanı</small></div>
@@ -205,7 +218,7 @@ body.noscroll{overflow:hidden}
       <div class="hp ally" id="hpAlly" hidden></div>
       <div class="fighter f-ally" id="fAlly" hidden></div>
       <div class="fighter f-me" id="fMe"></div>
-      <div class="fighter f-foe" id="fFoe"></div>
+      <div id="foes"></div>
       <div class="mode" id="modeTag">2D</div>
       <div class="hud">
         <div class="tip" id="tip">Yürü: W A S D ya da oklar · Bak: fareyle sürükle</div>
@@ -330,7 +343,7 @@ const DINOS=[
  {id:'spino',name:'Spinosaurus',t:'th',hp:260,atk:36,price:17000,len:'14 m',sz:1.25,fact:'Sırtında yelken vardı, suda balık avlardı.',c:'#3f6f7a',d:'#284a52',b:'#cfe0d8',a:'#d9773a',neck:.4,L:46,H:11,teeth:1,arms:5,sail:1},
  {id:'brachio',name:'Brachiosaurus',t:'sa',hp:320,atk:26,price:18000,len:'22 m',sz:.8,fact:'Zürafa gibi uzun boyunlu bir devdi.',c:'#7a8f9e',d:'#506270',b:'#d8e0e4',a:'#3e4c58',hx:190,hy:16},
  {id:'bronto',name:'Brontosaurus',t:'sa',hp:420,atk:42,price:50000,len:'22 m',sz:.9,fact:'Adı "gök gürültüsü kertenkelesi" demek. Yürürken yer sallanırdı.',c:'#8a6f5a',d:'#5c4636',b:'#e2d2c0',a:'#4a3628',hx:200,hy:52},
- {id:'kiyamet',name:'Kıyamet Rex',t:'th',hp:540,atk:80,price:0,secret:1,len:'20 m',sz:1.45,fact:'Gizli canavar! Lavdan doğdu, sırtı yanan dikenlerle dolu.',c:'#2a1d1d',d:'#170e0e',b:'#4a2a22',a:'#ff5a12',neck:.35,L:44,H:19,teeth:1,arms:5,bull:1,spk:1,glow:1}
+ {id:'kiyamet',name:'Kıyamet Rex',t:'th',hp:10000,atk:80,price:0,secret:1,boss:1,len:'20 m',sz:1.45,fact:'Gizli BOSS canavar! Lavdan doğdu, sırtı yanan dikenlerle dolu, 10.000 canı var.',c:'#2a1d1d',d:'#170e0e',b:'#4a2a22',a:'#ff5a12',neck:.35,L:44,H:19,teeth:1,arms:5,bull:1,spk:1,glow:1}
 ];
 const MAPS={
  volkan:{n:'Volkan Adası',sky:0x1a0806,fog:0x2a0c06,ground:0x2a160f,ht:0xffd0a0,hb:0x2a0a05,hi:.75,si:.85},
@@ -474,8 +487,8 @@ const SP={
  giga:{n:'Dev Pençe',k:'2,6 kat + can kazanır',f:(a,t)=>{const x=dealt(a,t,2.6);return `Dev pençe: ${x} hasar ve ${heal(a,.15)} can!`}},
  spino:{n:'Su Dalışı',k:'suya dal, kaç, 2 kat vur',f:(a,t)=>{a.dodge=1;return `Suya daldı ve çıkıp ${dealt(a,t,2)} hasar verdi!`}},
  brachio:{n:'Kuyruk Kamçısı',k:'2 kat + kalkan',f:(a,t)=>{a.def=.4;return `Kuyruk kamçısı: ${dealt(a,t,2)} hasar, kalkan açıldı!`}},
- bronto:{n:'Deprem Kükremesi',k:'deprem yapar, yerden dikenler çıkar, 3,2 kat + sersemletir',cd:4,f:(a,t)=>{ev(['b','AAAOOOAAOOOO!']);ev(['q']);ev(['s',t.key]);const x=dealt(a,t,3.2,1);if(x)t.stun=1;return `Yer sarsıldı, yerin altından dikenler fırladı! ${x} hasar!`}},
- kiyamet:{n:'Kıyamet',k:'gökten dev kayalar yağdırır, 4,5 kat',cd:4,f:(a,t)=>{ev(['b','KIYAMET!']);ev(['q']);ev(['r',t.key]);return `Gökten dev kayalar yağdı! ${dealt(a,t,4.5,1)} hasar!`}}
+ bronto:{n:'Deprem Kükremesi',k:'deprem yapar, yerden dikenler çıkar, bütün düşmanlara 3,2 kat + sersemletir',cd:4,f:(a,t,all)=>{ev(['b','AAAOOOAAOOOO!']);ev(['q']);let s=0;for(const e of (all&&all.length?all:[t])){ev(['s',e.key]);const x=dealt(a,e,3.2,1);if(x)e.stun=1;s+=x}return `Yer sarsıldı, yerin altından dikenler fırladı! Toplam ${fmt(s)} hasar!`}},
+ kiyamet:{n:'Kıyamet',k:'gökten dev kayalar yağdırır, bütün düşmanlara 4,5 kat',cd:4,f:(a,t,all)=>{ev(['b','KIYAMET!']);ev(['q']);let s=0;for(const e of (all&&all.length?all:[t])){ev(['r',e.key]);s+=dealt(a,e,4.5,1)}return `Gökten dev kayalar yağdı! Toplam ${fmt(s)} hasar!`}}
 };
 const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
@@ -493,43 +506,92 @@ const roll=x=>Math.max(1,Math.round(x*(.8+Math.random()*.4)));
 const is3D=()=>S.mode==='3d'&&!!T;
 const arena=$('arena');
 const myPw=d=>d.id==='kiyamet'?S.krPower:d.atk;
-const mk=(d,key,bot,pw)=>{const m=bot?DF().m:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,pw:pw||d.atk,cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
+const mk=(d,key,bot,pw,sc)=>{const m=bot?Math.round(DF().m*(sc||1)*1000)/1000:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,sc:sc||1,pw:pw||d.atk,cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
 function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.secret&&d.id!==me.id).sort((a,b)=>Math.abs(power(a)-p)-Math.abs(power(b)-p))}
 
 function renderTop(){$('pts').textContent=fmt(S.points)}
 function earnTurn(){const b=Math.random()<.5?5:8;S.points+=b;save();renderTop();const p=$('plus');p.textContent='+'+b;p.classList.remove('go');void p.offsetWidth;p.classList.add('go')}
+const alive=x=>!!x&&x.hp>0&&!x.gone;
+function foeCount(me){if(me.id==='kiyamet')return 10;const r=Math.random();return r<.5?1:r<.85?2:3}
+const groupScale=(me,n)=>me.id==='kiyamet'||n===1?1:n===2?.6:.45;
+/* the foes for one fight: near the player's strength; Kıyamet Rex always meets the strongest ones */
+function pickFoes(me,n,first){
+ const L=first?[first]:[];
+ if(me.id==='kiyamet'){const top=DINOS.filter(d=>!d.secret).sort((a,b)=>power(b)-power(a)).slice(0,6);while(L.length<n)L.push(top[Math.floor(Math.random()*top.length)]);return L}
+ const p=power(me),all=foePool();let pool=all.filter(d=>power(d)>=p*.6&&power(d)<=p*1.35);if(!pool.length)pool=all.slice(0,3);
+ while(L.length<n)L.push(pool[Math.floor(Math.random()*pool.length)]);return L;
+}
+const rewF=x=>Math.round(rew(x.d)*(x.sc||1)/(x.fled?20:10))*10;
+const rewAll=()=>B.foes.reduce((s,x)=>s+Math.round(rew(x.d)*(x.sc||1)/10)*10,0);
+function introLog(){const n=B.foes.length,r=fmt(rewAll());
+ if(n===1)return `Vahşi bir ${B.foes[0].d.name} çıktı! Kazanırsan +${r} puan.`;
+ return B.me.d.boss?`BOSS savaşı! ${n} dinozor Kıyamet Rex'e karşı! Hepsini yenersen +${r} puan.`:`${n} dinozor birden saldırıyor! Hepsini yenersen +${r} puan.`}
 function newBattle(){
- const me=by[S.active],p=power(me),all=foePool();
- let pool=all.filter(d=>power(d)>=p*.6&&power(d)<=p*1.35);
- if(!pool.length)pool=all.slice(0,3);
- const foe=pool[Math.floor(Math.random()*pool.length)];
- B={me:mk(me,'me',false,myPw(me)),foe:mk(foe,'foe',true),busy:false,over:false,log:`Vahşi bir ${foe.name} çıktı! Kazanırsan +${fmt(rew(foe))} puan.`};
- $('fMe').className='fighter f-me';$('fFoe').className='fighter f-foe';$('fAlly').hidden=true;
- $('fMe').innerHTML=dino(me,false);$('fFoe').innerHTML=dino(foe,true);
- $('result').hidden=true;arena.classList.remove('exploring');
+ const me=by[S.active],n=foeCount(me),list=pickFoes(me,n),sc=groupScale(me,n);
+ B={me:mk(me,'me',false,myPw(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false};
+ B.log=introLog();
+ build2D();$('result').hidden=true;arena.classList.remove('exploring');
  renderBattle();
+}
+/* 2D: draw me, my friend and every foe; several foes stand in rows */
+function build2D(){
+ const n=B.foes.length;
+ $('fMe').className='fighter f-me';$('fMe').innerHTML=dino(B.me.d,false);$('fMe').style.width=n>1?'34%':'';
+ if(B.ally){$('fAlly').hidden=false;$('fAlly').className='fighter f-ally';$('fAlly').innerHTML=dino(B.ally.d,false)}else $('fAlly').hidden=true;
+ const per=n<=3?n:Math.min(5,Math.ceil(n/2)),w=n===1?44:n<=3?30:Math.max(15,26-per*2);
+ $('foes').innerHTML=B.foes.map((x,i)=>{const r=Math.floor(i/per),c=i%per,cnt=Math.min(per,n-r*per);
+  const right=n===1?2:2+c*(54/Math.max(1,cnt))+(r%2?5:0),bottom=5+r*(n>6?11:14);
+  return `<div class="fighter f-foe" data-t="${i}" style="right:${right.toFixed(1)}%;bottom:${bottom}%;width:${w}%;z-index:${5-r}">${dino(x.d,true)}</div>`}).join('');
+}
+function sync2D(){
+ if(!B||!B.foes)return;
+ $('fMe').classList.toggle('ko',B.me.hp<=0);if(B.ally)$('fAlly').classList.toggle('ko',B.ally.hp<=0);
+ const els=$('foes').children,many=B.foes.length>1;
+ for(let i=0;i<els.length;i++){const x=B.foes[i];if(!x)continue;els[i].classList.toggle('ko',x.hp<=0&&!x.fled);els[i].classList.toggle('tg',many&&i===B.t&&alive(x));els[i].style.opacity=x.fled?'0':''}
+}
+function tgt(){
+ const L=B&&B.foes;if(!L||!L.length)return null;
+ let i=B.t||0;if(!alive(L[i])){const j=L.findIndex(alive);i=j<0?Math.min(i,L.length-1):j;B.t=i;if(P)P.tgt=i}
+ return L[i];
+}
+function setTarget(i){if(!B||!B.foes||!alive(B.foes[i]))return;B.t=i;if(P)P.tgt=i;renderBattle()}
+function cycleTarget(){if(!B||!B.foes)return;const n=B.foes.length;for(let k=1;k<=n;k++){const i=(B.t+k)%n;if(alive(B.foes[i])){setTarget(i);return}}}
+function pick3D(cx,cy){
+ if(!is3D()||!T.pf||!B||!B.foes)return;const ar=arena.getBoundingClientRect();let best=-1,bd=90;
+ T.pf.forEach((p,i)=>{if(!alive(B.foes[i]))return;const v=new THREE.Vector3(p.g.position.x,p.g.userData.hh*.6,p.g.position.z).project(T.cam);
+  const x=ar.left+(v.x+1)/2*ar.width,y=ar.top+(1-v.y)/2*ar.height,d=Math.hypot(x-cx,y-cy);if(d<bd){bd=d;best=i}});
+ if(best>=0)setTarget(best);
 }
 function nextFight(){
  if(P){P.r.presence({dino:S.active}).catch(()=>{});renderPartyLobby();if(P.mode==='3d'&&T&&!B&&arena.classList.contains('m3d'))enterExplore();return}
  if(S.mode==='3d'){if(T)enterExplore();else applyMode()}else newBattle()}
 function hpCard(x,label){const pct=Math.max(0,x.hp/x.max*100);const tg=[x.stun?'Sersem':'',x.dodge?'Kaçacak':'',x.def?'Kalkan':'',x.reflect?'Yansıtıyor':'',x.bleed&&x.bleed.n?'Kanıyor':'',x.rage?'Öfkeli':''].filter(Boolean).join(' · ');
- return `<div class="nm">${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}<span>Güç ${fmt(Math.round((x.pw||x.d.atk)*(x.atkM||1)))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${Math.max(0,x.hp)} / ${x.max}</div><div class="tags">${tg}</div>`}
+ return `<div class="nm"><span style="font:inherit;color:inherit">${x.d.boss?'<em class="boss">BOSS</em> ':''}${label?esc(label)+': ':''}${x.d.name.replace('Tyrannosaurus rex','T-Rex')}</span><span>Güç ${fmt(Math.round((x.pw||x.d.atk)*(x.atkM||1)))}</span></div><div class="bar"><i class="${pct<30?'low':''}" style="width:${pct}%"></i></div><div class="num">Can ${fmt(Math.max(0,x.hp))} / ${fmt(x.max)}</div><div class="tags">${tg}</div>`}
+function foeHpHtml(label){
+ const L=B.foes;if(L.length===1)return hpCard(L[0],label);
+ const left=L.filter(alive).length;
+ return `<div class="nm">${left} / ${L.length} düşman<span>Hedef seç (Q)</span></div>`+L.map((x,i)=>{const pct=Math.max(0,x.hp/x.max*100);
+  return `<button class="frow${i===B.t?' on':''}${alive(x)?'':' dead'}" data-t="${i}"><span>${x.d.name.replace('Tyrannosaurus rex','T-Rex')}</span><i><b style="width:${pct}%"></b></i></button>`}).join('');
+}
 function renderBattle(){
  const party=B&&B.party;$('kr').hidden=S.active!=='kiyamet';
  $('modeTag').textContent=(party?'Parti · ':'')+(S.mode==='3d'?'3D':'2D')+' · '+MAPS[S.map].n+(party?'':' · '+DF().n);
  if(!B){
   $('log').textContent=S.mode==='3d'?`${MAPS[S.map].n} haritasındasın. Etrafta dolaş, bir dinozorun yanına git ve savaş!`:'';
   $('aAtk').disabled=$('aDef').disabled=$('aSp').disabled=true;$('spInfo').textContent=S.active?SP[S.active].n:'';renderGoal();return}
+ tgt();
  if(party)return renderParty();
  $('hpAlly').hidden=true;
- $('hpMe').innerHTML=hpCard(B.me,'Sen');$('hpFoe').innerHTML=hpCard(B.foe,'');
+ $('hpMe').innerHTML=hpCard(B.me,'Sen');$('hpFoe').innerHTML=foeHpHtml('');
  $('log').textContent=B.log;
  const lock=B.busy||B.over;
  $('aAtk').disabled=lock;$('aDef').disabled=lock;$('aSp').disabled=lock||B.me.cd>0;
  const sp=SP[B.me.d.id];
  $('spInfo').textContent=B.me.cd>0?`${sp.n}: ${B.me.cd} tur sonra`:`${sp.n}: hazır!`;
- renderGoal();
+ sync2D();renderGoal();
 }
+$('hpFoe').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)setTarget(+b.dataset.t)});
+$('foes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)setTarget(+b.dataset.t)});
 function renderGoal(){
  const list=DINOS.filter(d=>!d.secret&&!S.owned.includes(d.id)&&d.price>0).sort((a,b)=>a.price-b.price);
  const next=list.find(d=>d.price>S.points)||list[0];
@@ -539,27 +601,72 @@ function renderGoal(){
 }
 
 /* ---------- effects ---------- */
-const FPOS={me:[26,34],foe:[72,34],ally:[24,50]},FPOS3={me:[30,62],foe:[50,34],ally:[72,48]};
-function float(side,txt){if(!side)return;const p=(is3D()?FPOS3:FPOS)[side]||FPOS.foe;const s=document.createElement('div');s.className='dmg';s.textContent=txt;s.style.left=p[0]+'%';s.style.top=p[1]+'%';arena.appendChild(s);setTimeout(()=>s.remove(),900)}
-const elFor=side=>side==='me'?$('fMe'):side==='ally'?$('fAlly'):$('fFoe');
-function lunge(side){if(!side)return;if(is3D()){T.lunge[side]=1;return}const el=elFor(side);el.classList.add('lunge');setTimeout(()=>el.classList.remove('lunge'),260)}
-function hitAnim(side){if(!side)return;if(is3D()){T.hit[side]=1;if(side==='me'){T.shake=Math.max(T.shake,.35);const h=$('hurt');h.classList.add('on');setTimeout(()=>h.classList.remove('on'),120)}return}
- const el=elFor(side);el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
+/* where a fighter is on screen, in % of the arena */
+const elFor=s=>s==='me'?$('fMe'):s==='ally'?$('fAlly'):String(s).startsWith('foe')?$('foes').children[+String(s).slice(3)]:null;
+function scr(s){
+ if(is3D()&&arena.classList.contains('m3d')){
+  if(s==='me'&&S.view!=='tp')return [30,62];
+  const g=s==='me'?T.self:s==='ally'?(T.pa&&T.pa.g):((T.pf||[])[+String(s).slice(3)]||{}).g;
+  if(!g)return [50,40];
+  const v=new THREE.Vector3(g.position.x,(g.userData.hh||2)*.75,g.position.z).project(T.cam);
+  return [Math.max(6,Math.min(94,(v.x+1)*50)),Math.max(8,Math.min(85,(1-v.y)*50))];
+ }
+ const el=elFor(s);if(!el||el.hidden)return [50,40];const ar=arena.getBoundingClientRect(),r=el.getBoundingClientRect();if(!ar.width)return [50,40];
+ return [((r.left+r.width*.55)-ar.left)/ar.width*100,((r.top+r.height*.3)-ar.top)/ar.height*100];
+}
+function float(s,txt){if(!s)return;const p=scr(s);const d=document.createElement('div');d.className='dmg';d.textContent=txt;d.style.left=p[0]+'%';d.style.top=p[1]+'%';arena.appendChild(d);setTimeout(()=>d.remove(),900)}
+const JAWS=(()=>{let u='',l='';for(let i=0;i<7;i++){const x=8+i*12;u+=`<path d="M${x} 30 L${x+6} 50 L${x+12} 30Z" fill="#fff8e6" stroke="#5a3a2a" stroke-width="1.5"/>`;l+=`<path d="M${x} 70 L${x+6} 50 L${x+12} 70Z" fill="#fff8e6" stroke="#5a3a2a" stroke-width="1.5"/>`}
+ return `<svg viewBox="0 0 100 100"><g class="up"><path d="M4 22 Q50 2 96 22 L96 32 L4 32Z" fill="#8a1e12"/>${u}</g><g class="lo"><path d="M4 78 Q50 98 96 78 L96 68 L4 68Z" fill="#8a1e12"/>${l}</g></svg>`})();
+function chomp(s){if(!s)return;const p=scr(s);const d=document.createElement('div');d.className='chomp';d.innerHTML=JAWS;d.style.left=p[0]+'%';d.style.top=p[1]+'%';arena.appendChild(d);setTimeout(()=>d.remove(),650)}
+function lunge(s){if(!s)return;if(is3D()){T.lunge[s]=1;return}const el=elFor(s);if(!el)return;el.classList.add('lunge');setTimeout(()=>el.classList.remove('lunge'),260)}
+function hitAnim(s){if(!s)return;if(is3D()){T.hit[s]=1;if(s==='me'){T.shake=Math.max(T.shake,.35);const h=$('hurt');h.classList.add('on');setTimeout(()=>h.classList.remove('on'),120)}return}
+ const el=elFor(s);if(!el)return;el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
 function banner(t){const b=document.createElement('div');b.className='banner';b.textContent=t;arena.appendChild(b);setTimeout(()=>b.remove(),1500)}
 function quake(){arena.classList.remove('quake');void arena.offsetWidth;arena.classList.add('quake');if(T)T.shake=.9}
-function spikes(side){if(is3D()){fx3D('spikes',side);return}
+const fxLast={};
+const fxOnce=(k,ms)=>{const n=performance.now();if(n-(fxLast[k]||0)<ms)return false;fxLast[k]=n;return true};
+const sideOf=s=>String(s).startsWith('foe')?'foe':'me';
+function spikes(s){if(is3D()){fx3D('spikes',s);return}
+ const side=sideOf(s);if(!fxOnce('s'+side,500))return;
  const w=document.createElement('div');w.className='spk';if(side==='foe')w.style.right='1%';else w.style.left='1%';
  let p='';for(let i=0;i<11;i++){const x=6+i*19+(i%2)*4,h=60+((i*37)%50);p+=`<path d="M${x-9} 120 L${x} ${120-h} L${x+9} 120Z" fill="${i%2?'#e8dcc0':'#bfae8c'}" stroke="#5a4628" stroke-width="2" style="animation-delay:${i*40}ms"/>`}
  w.innerHTML=`<svg viewBox="0 0 220 120" preserveAspectRatio="none">${p}<path d="M0 116 Q110 104 220 116 V120 H0Z" fill="#3a2016"/></svg>`;arena.appendChild(w);setTimeout(()=>w.remove(),1700)}
-function rocks(side){if(is3D()){fx3D('rocks',side);return}
+function rocks(s){if(is3D()){fx3D('rocks',s);return}
+ const side=sideOf(s);if(!fxOnce('r'+side,500))return;
  for(let i=0;i<6;i++){const r=document.createElement('div');r.className='rock';r.style.left=((side==='foe'?54:6)+Math.random()*32)+'%';r.style.bottom=(4+Math.random()*22)+'%';r.style.animationDelay=(i*110)+'ms';
  r.innerHTML=`<svg viewBox="0 0 100 100"><path d="M20 30 L45 8 L78 18 L94 50 L80 84 L40 94 L10 70Z" fill="#4a3a34"/><path d="M45 8 L78 18 L60 40 L30 36Z" fill="#6b5a52"/><path d="M60 40 L80 84 L94 50Z" fill="#2e2420"/><path d="M30 60 l12 6 l-6 10 M62 56 l10 -6" stroke="#ff6a1a" stroke-width="4" fill="none"/></svg>`;
  arena.appendChild(r);setTimeout(()=>r.remove(),1900)}}
-function sideFor(k){if(!B||!B.party||!P)return k;if(k===P.myKey)return 'me';if(k==='F')return 'foe';if(k==='H'||k==='G')return P.kind==='rakip'?'foe':'ally';return null}
-function playEv(e){const k=e[0],s=e[0]==='b'?null:sideFor(e[1]);
- if(k==='l')lunge(s);else if(k==='t')float(s,String(e[2]).slice(0,12));else if(k==='h'){float(s,'-'+(+e[2]||0));hitAnim(s)}
- else if(k==='b')banner(String(e[1]).slice(0,40));else if(k==='q')quake();else if(k==='s')spikes(s);else if(k==='r')rocks(s)}
+/* party keys (H, G, F0..F9) to screen slots (me, ally, foe0..) */
+function sideFor(k){if(!B||!B.party||!P)return k;if(k===P.myKey)return 'me';if(k[0]==='F')return 'foe'+(+k.slice(1)||0);if(k==='H'||k==='G')return P.kind==='rakip'?'foe0':'ally';return null}
+function playEv(e){const k=e[0],s=(k==='b'||k==='q')?null:sideFor(String(e[1]));
+ if(k==='l')lunge(s);else if(k==='t')float(s,String(e[2]).slice(0,12));
+ else if(k==='h'){float(s,'-'+fmt(+e[2]||0));hitAnim(s);chomp(s);sfx('bite')}
+ else if(k==='b'){const t=String(e[1]).slice(0,40);banner(t);sfx(/TUU/.test(t)?'horn':/ROO|AAAO|KIYAMET|ÖFKE/.test(t)?'roar':'power')}
+ else if(k==='q'){quake();sfx('quake')}else if(k==='s'){spikes(s)}else if(k==='r'){rocks(s);sfx('rocks')}}
 function ev(e){if(B&&B.party&&P&&P.role==='host')EV.push(e);playEv(e)}
+
+/* ---------- sound (made in the browser, no files) ---------- */
+const SND={ctx:null,on:true,last:{}};
+try{SND.on=localStorage.getItem('dino-snd')!=='0'}catch(e){}
+function sndInit(){if(!SND.on)return;try{if(!SND.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;SND.ctx=new C();SND.m=SND.ctx.createGain();SND.m.gain.value=.45;SND.m.connect(SND.ctx.destination)}if(SND.ctx.state==='suspended')SND.ctx.resume().catch(()=>{})}catch(e){SND.ctx=null}}
+document.addEventListener('pointerdown',sndInit,true);document.addEventListener('keydown',sndInit,true);
+function tone(type,f1,f2,dur,vol,dl=0){const c=SND.ctx,t=c.currentTime+dl,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(SND.m);o.start(t);o.stop(t+dur+.02)}
+function noise(dur,vol,freq,type='lowpass',dl=0){const c=SND.ctx,t=c.currentTime+dl,n=Math.max(1,Math.floor(c.sampleRate*dur)),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+ const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(SND.m);s.start(t);s.stop(t+dur)}
+const SGAP={bite:70,rocks:250,roar:500,quake:500,horn:500,power:300};
+function sfx(k){if(!SND.on||!SND.ctx||SND.ctx.state!=='running')return;const now=performance.now();if(now-(SND.last[k]||0)<(SGAP[k]||100))return;SND.last[k]=now;try{
+ if(k==='bite'){noise(.06,.5,2500,'highpass');tone('square',230,70,.12,.22,.02)}
+ else if(k==='roar'){tone('sawtooth',170,60,1.1,.3);tone('sawtooth',118,44,1.1,.26,.05);noise(1,.22,500)}
+ else if(k==='horn'){tone('square',290,420,.7,.2);tone('square',294,426,.7,.12)}
+ else if(k==='power'){tone('triangle',300,900,.3,.28)}
+ else if(k==='quake'){noise(1.3,.6,140);tone('sine',55,30,1.2,.5)}
+ else if(k==='rocks'){for(let i=0;i<4;i++){noise(.25,.5,300,'lowpass',i*.12);tone('sine',90,35,.25,.4,i*.12)}}
+ else if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone('triangle',f,f,.25,.25,i*.12))}
+ else if(k==='lose'){[392,330,262].forEach((f,i)=>tone('triangle',f,f*.97,.35,.25,i*.18))}
+}catch(e){}}
+function sndLabel(){$('sndBtn').textContent=SND.on?'Ses: Açık':'Ses: Kapalı'}
+$('sndBtn').onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('dino-snd',SND.on?'1':'0')}catch(e){}if(SND.on)sndInit();sndLabel()};
+sndLabel();
 
 /* ---------- combat ---------- */
 function heal(x,p){const h=Math.round(x.max*p);x.hp=Math.min(x.max,x.hp+h);ev(['t',x.key,'+'+h]);return h}
@@ -575,55 +682,67 @@ function dealt(a,t,mult,noDodge){
 }
 function defend(x){x.def=.5;return `${x.d.name} savunmaya geçti ve ${heal(x,.08)} can kazandı.`}
 function bleedTick(x){if(x.bleed&&x.bleed.n>0){x.hp-=x.bleed.v;x.bleed.n--;ev(['t',x.key,'-'+x.bleed.v]);return ` ${x.d.name} kanamadan ${x.bleed.v} can kaybetti.`}return ''}
-function botMove(f,t){
+function botMove(f,t,all){
  const D=DF(),real=S.real,carn=isCarn(f.d);let pre='';
  if(real&&carn&&!f.rage&&f.hp<f.max*.3){f.rage=1;ev(['b','ÖFKELENDİ!']);pre=`${f.d.name} öfkelendi! `}
  if(real&&!carn&&f.hp<f.max*.25&&Math.random()<.35)return {flee:1,txt:`${f.d.name} korkup kaçtı!`};
  const spC=D.sp+(real&&carn?.15:0),dfC=real?(carn?0:(f.hp<f.max*.5?.3:.08)):D.df;
- if(f.cd===0&&Math.random()<spC){const sp=SP[f.d.id];if(!LOUD.includes(f.d.id))ev(['b',sp.n+'!']);const r=sp.f(f,t);f.cd=cdOf(f.d);return {txt:pre+`${f.d.name} özel gücünü kullandı! `+r}}
+ if(f.cd===0&&Math.random()<spC){const sp=SP[f.d.id];if(!LOUD.includes(f.d.id))ev(['b',sp.n+'!']);const r=sp.f(f,t,all||[t]);f.cd=cdOf(f.d);return {txt:pre+`${f.d.name} özel gücünü kullandı! `+r}}
  if(Math.random()<dfC)return {txt:pre+defend(f)};
- const big=Math.random()<.2,x=dealt(f,t,big?1.5:1);return {txt:pre+(x?`${f.d.name} ${big?'çok sert ':''}saldırdı: ${x} hasar.`:`${f.d.name} saldırdı ama ıskaladı!`)};
+ const big=Math.random()<.2,x=dealt(f,t,big?1.5:1);return {txt:pre+(x?`${f.d.name} ${big?'çok sert ':''}ısırdı: ${x} hasar.`:`${f.d.name} saldırdı ama ıskaladı!`)};
 }
-function check(){if(B.foe.hp<=0){B.foe.hp=0;finish(true);return true}if(B.me.hp<=0){B.me.hp=0;finish(false);return true}return false}
+function check(){
+ for(const f of B.foes)if(f.hp<0)f.hp=0;
+ if(!B.foes.some(alive)){finish(true);return true}
+ if(B.me.hp<=0){B.me.hp=0;finish(false);return true}return false}
 function act(k){
  if(!B||B.over)return;
- if(B.party){if(P.role==='host')hostAct('H',k);else guestReq(k);return}
+ if(B.party){if(P.role==='host')hostAct('H',k,B.t);else guestReq(k);return}
  if(B.busy)return;
- const m=B.me,f=B.foe;let txt;
+ const m=B.me,f=tgt(),all=B.foes.filter(alive);if(!f)return;let txt;
  if(k==='def')txt=defend(m);
- else if(k==='sp'){if(m.cd>0)return;const sp=SP[m.d.id];if(!LOUD.includes(m.d.id))ev(['b',sp.n+'!']);txt=sp.f(m,f);m.cd=cdOf(m.d)}
+ else if(k==='sp'){if(m.cd>0)return;const sp=SP[m.d.id];if(!LOUD.includes(m.d.id))ev(['b',sp.n+'!']);txt=sp.f(m,f,all);m.cd=cdOf(m.d)}
  else{const x=dealt(m,f,1);txt=x?`${m.d.name} ısırdı: ${x} hasar.`:`Iskaladın! ${f.d.name} kaçtı.`}
  earnTurn();
  B.log=txt;if(check())return;
- B.busy=true;renderBattle();setTimeout(foeTurn,k==='sp'?1400:850);
+ B.busy=true;renderBattle();setTimeout(()=>foePhase(0),k==='sp'?1400:850);
 }
-function foeTurn(){
+const gap=()=>B&&B.foes&&B.foes.length>3?420:800;
+/* every living foe takes its turn, one after another */
+function foePhase(i){
  if(!B||B.over||B.party)return;
- const f=B.foe,m=B.me;f.cd=Math.max(0,f.cd-1);
+ while(i<B.foes.length&&!alive(B.foes[i]))i++;
+ if(i>=B.foes.length)return endRound();
+ const f=B.foes[i],m=B.me;f.cd=Math.max(0,f.cd-1);
  let txt=bleedTick(f);
  if(check())return;
- if(f.stun){f.stun=0;txt=`${f.d.name} sersemlemiş, bu turu kaçırdı!`+txt}
- else{const r=botMove(f,m);if(r.flee){B.log=r.txt;finish(true,true);return}txt=r.txt+txt}
- m.cd=Math.max(0,m.cd-1);
- txt+=bleedTick(m);
+ if(alive(f)){
+  if(f.stun){f.stun=0;txt=`${f.d.name} sersemlemiş, turunu kaçırdı!`+txt}
+  else{const r=botMove(f,m,[m]);if(r.flee){f.gone=1;f.fled=1;txt=r.txt}else txt=r.txt+txt}
+ }
  B.log=txt;if(check())return;
- if(m.stun){m.stun=0;B.log+=` ${m.d.name} sersemledi, sıra yine rakipte!`;renderBattle();setTimeout(foeTurn,1300);return}
+ renderBattle();setTimeout(()=>foePhase(i+1),gap());
+}
+function endRound(){
+ const m=B.me;m.cd=Math.max(0,m.cd-1);B.log+=bleedTick(m);if(check())return;
+ if(m.stun){m.stun=0;B.log+=` ${m.d.name} sersemledi, sıra yine rakiplerde!`;renderBattle();setTimeout(()=>foePhase(0),1300);return}
  B.busy=false;renderBattle();
 }
-function finish(win,fled){
- B.over=true;B.busy=false;const r=fled?Math.round(rew(B.foe.d)/20)*10:win?rew(B.foe.d):50;S.points+=r;if(win&&!fled)S.wins++;save();
- if(!is3D()&&!fled)(win?$('fFoe'):$('fMe')).classList.add('ko');
- if(fled&&!is3D())$('fFoe').style.opacity='0';
- if(!fled)B.log=win?`${B.foe.d.name} yenildi!`:`${B.me.d.name} yoruldu.`;
+function finish(win){
+ B.over=true;B.busy=false;
+ const L=B.foes,fledAll=win&&L.every(x=>x.fled);
+ const r=win?L.reduce((s,x)=>s+rewF(x),0):50;S.points+=r;if(win&&!fledAll)S.wins++;save();
+ sfx(win?'win':'lose');
+ B.log=!win?`${B.me.d.name} yoruldu.`:fledAll?`${L.length>1?'Hepsi':L[0].d.name} korkup kaçtı!`:L.length>1?'Bütün dinozorları yendin!':`${L[0].d.name} yenildi!`;
  renderBattle();renderTop();
  const in3=!!B.wild;
- setTimeout(()=>{$('fFoe').style.opacity='';$('result').innerHTML=`<div><h2>${fled?'Rakip kaçtı!':win?'Kazandın!':'Kaybettin'}</h2><p class="price" style="justify-content:center">+${fmt(r)} ${boneSvg}</p><p>${fled?'Korkup kaçtı, yarım puan kazandın.':win?`Toplam ${S.wins} zafer.`:'Teselli puanı aldın. Tekrar dene!'}</p><button class="btn b-go" id="again">${in3?'Haritaya dön':win?'Yeni rakip':'Tekrar savaş'}</button></div>`;
+ setTimeout(()=>{$('result').innerHTML=`<div><h2>${fledAll?'Rakip kaçtı!':win?'Kazandın!':'Kaybettin'}</h2><p class="price" style="justify-content:center">+${fmt(r)} ${boneSvg}</p><p>${fledAll?'Korkup kaçtı, yarım puan kazandın.':win?`Toplam ${S.wins} zafer.`:'Teselli puanı aldın. Tekrar dene!'}</p><button class="btn b-go" id="again">${in3?'Haritaya dön':win?'Yeni rakip':'Tekrar savaş'}</button></div>`;
  $('result').hidden=false;$('again').onclick=()=>in3?endFight(win):newBattle()},800);
 }
 
 /* ---------- cards & tabs ---------- */
-function statRow(l,v,max){return `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><b>${v}</b></div>`}
-function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,80)}${btn}</div>`}
+function statRow(l,v,max){return `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><b>${fmt(v)}</b></div>`}
+function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.boss?'<span class="badge">BOSS</span>':d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,80)}${btn}</div>`}
 function renderShop(){
  $('shopGrid').innerHTML=DINOS.filter(d=>d.price>0).sort((a,b)=>a.price-b.price).map(d=>{const own=S.owned.includes(d.id),can=S.points>=d.price;
   return cardHtml(d,`<div class="price">${fmt(d.price)} ${boneSvg}</div><button class="btn b-go" data-buy="${d.id}" ${own||!can?'disabled':''}>${own?'Bu sende var':can?'Satın al':`${fmt(d.price-S.points)} puan daha lazım`}</button>`)}).join('');
@@ -706,7 +825,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&$('v-battle').classList.contains('full')){setFull(false);fsNative=false;try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}return}
  if(is3D()&&k==='v'){toggleView();return}
  if(is3D()&&!B){if(KM[k]){T.keys.add(KM[k]);e.preventDefault()}if((k==='f'||k===' '||k==='enter')&&T.near){e.preventDefault();nearAct()}return}
- if(k==='e')act('sp');else if(k==='a')act('atk');else if(k==='s')act('def');
+ if(k==='e')act('sp');else if(k==='a')act('atk');else if(k==='s')act('def');else if((k==='q'||k==='tab')&&B&&B.foes&&B.foes.length>1){e.preventDefault();cycleTarget()}
 });
 document.addEventListener('keyup',e=>{if(T){const k=KM[e.key.toLowerCase()];if(k)T.keys.delete(k)}});
 addEventListener('blur',()=>{if(T)T.keys.clear()});
@@ -717,10 +836,10 @@ document.querySelectorAll('#pad button').forEach(b=>{
 $('near').onclick=()=>nearAct();
 $('viewBtn').onclick=()=>toggleView();
 let drag=null;const cv=$('c3d');
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};if(T)T.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};if(T)T.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag||!T)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
  if(S.view==='tp'){T.oy-=dx*.008;T.op=Math.max(.05,Math.min(1.3,T.op+dy*.006))}else if(!B)T.P.yaw+=dx*.006});
-const dragEnd=()=>{drag=null;if(T)T.drag=0};cv.addEventListener('pointerup',dragEnd);cv.addEventListener('pointercancel',dragEnd);
+const dragEnd=e=>{if(drag&&e&&e.type==='pointerup'&&B&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<7)pick3D(e.clientX,e.clientY);drag=null;if(T)T.drag=0};cv.addEventListener('pointerup',dragEnd);cv.addEventListener('pointercancel',dragEnd);
 cv.addEventListener('wheel',e=>{if(!T||S.view!=='tp')return;e.preventDefault();T.oz=Math.max(.5,Math.min(2.2,T.oz*(e.deltaY>0?1.1:.9)))},{passive:false});
 
 /* ---------- party connection (own server, WebSocket) ---------- */
@@ -784,7 +903,7 @@ function onPartyPeers(ch){
   if(P.role==='guest'){const c=pr.cfg;if(c&&typeof c==='object'){P.kind=c.kind==='rakip'?'rakip':'dost';P.mode=c.mode==='3d'?'3d':'2d';if(MAPS[c.map]&&c.map!==S.map){S.map=c.map;renderMaps();renderBg();if(T)buildWorld()}}}
   if(num(pr.ask)>P.askSeen){P.askSeen=num(pr.ask);onAsk(pr.ask)}
   if(num(pr.ans)>P.ansSeen){P.ansSeen=num(pr.ans);onAns(pr.ans)}
-  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def'].includes(q.k))hostAct('G',q.k)}
+  if(P.role==='host'){const q=pr.req;if(q&&typeof q==='object'&&+q.n>P.lastReq){P.lastReq=+q.n;if(B&&B.party&&B.turn==='G'&&!B.over&&!B.busy&&['atk','sp','def'].includes(q.k))hostAct('G',q.k,+q.t||0)}
    if(num(pr.kill)>P.killSeen){P.killSeen=num(pr.kill);killWild(+pr.kill.w)}
    const bw=+pr.bw||0;if(P.lastBw&&P.lastBw!==bw&&T){const w=T.wild.find(x=>x.id===P.lastBw);if(w){w.cool=12;w.chase=null;w.atk=0;w.hold=0}}P.lastBw=bw;fs.bw=bw}
   else{if(+pr.ex>P.exSeen){P.exSeen=+pr.ex;enterPartyExplore()}
@@ -824,10 +943,18 @@ function renderPartyLobby(){
 function pickBoss(H,G){const avg=(power(H.d)+power(G.d))/2;const c=DINOS.filter(d=>!d.secret).sort((a,b)=>Math.abs(power(a)-avg*1.3)-Math.abs(power(b)-avg*1.3)).slice(0,3);return c[Math.floor(Math.random()*c.length)]}
 function hostStartMatch(kind,foeD,wid){
  if(!P||P.role!=='host'||!P.friend||!P.friend.dino)return;
- P.kind=kind;P.match++;EV=[];P.asking=null;
- const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);let F=null;
- if(kind==='dost'){F=mk(foeD||pickBoss(H,G),'F',true);F.hp=F.max=Math.round(F.max*(foeD?1.6:1.8))}
- B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,wid:wid||0,log:kind==='dost'?(foeD?`${S.nick||'Oyuncu'} ve ${fnick()} birlikte ${F.d.name} ile savaşıyor!`:`Dev bir ${F.d.name} geldi! Birlikte yenin.`):`${S.nick||'Oyuncu'} ile ${fnick()} karşı karşıya!`};
+ P.kind=kind;P.match++;EV=[];P.asking=null;P.tgt=0;
+ const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);
+ let F=[],boss=false;
+ if(kind==='dost'){
+  boss=H.d.boss||G.d.boss;const n=boss?10:2,L=foeD?[foeD]:[];
+  const avg=(power(H.d)+power(G.d))/2,base=DINOS.filter(d=>!d.secret);
+  const pool=boss?base.sort((a,b)=>power(b)-power(a)).slice(0,6):base.sort((a,b)=>Math.abs(power(a)-avg)-Math.abs(power(b)-avg)).slice(0,4);
+  while(L.length<n)L.push(pool[Math.floor(Math.random()*pool.length)]);
+  F=L.map((d,i)=>mk(d,'F'+i,true));
+ }
+ B={party:true,f:{H,G,F},turn:'H',over:null,busy:false,wid:wid||0,
+  log:kind==='dost'?(boss?`BOSS savaşı! ${F.length} dinozor Kıyamet Rex'e karşı!`:`${F.length} dinozor saldırıyor! ${S.nick||'Oyuncu'} ve ${fnick()} birlikte savaşıyor.`):`${S.nick||'Oyuncu'} ile ${fnick()} karşı karşıya!`};
  mapRoles();enterPartyView();publish();
 }
 function hostExplore(){if(!P||P.role!=='host')return;P.ex=(P.ex||0)+1;P.r.presence({ex:P.ex,cfg:cfg()}).catch(()=>{});renderPartyLobby();enterPartyExplore()}
@@ -881,7 +1008,10 @@ function hostBegin(t,wid){
  if(!w||w.busy||w.frozen){showAsk('O dinozor gitti! Başka birini bul.','Tamam','Kapat',null,null,5);return}
  w.busy=true;w.chase=null;hostStartMatch('dost',w.d,w.id);
 }
-function mapRoles(){const me=B.f[P.myKey],other=B.f[P.myKey==='H'?'G':'H'];B.me=me;if(P.kind==='rakip'){B.foe=other;B.ally=null}else{B.foe=B.f.F;B.ally=other}}
+const fget=k=>k&&k[0]==='F'?(B.f.F||[])[+k.slice(1)]:B.f[k];
+function mapRoles(){const me=B.f[P.myKey],other=B.f[P.myKey==='H'?'G':'H'];B.me=me;
+ if(P.kind==='rakip'){B.foes=[other];B.ally=null}else{B.foes=B.f.F;B.ally=other}
+ B.t=Math.max(0,Math.min(P.tgt||0,B.foes.length-1));tgt()}
 function enterPartyView(){
  $('party').hidden=true;$('lobby').hidden=true;$('start').hidden=true;show('battle');
  S.mode=P.mode;$('result').hidden=true;arena.classList.remove('exploring');P.visMatch=P.match;hideAsk();P.asking=null;setPh('f');
@@ -889,83 +1019,87 @@ function enterPartyView(){
  else{arena.classList.remove('m3d');setParty2D()}
  renderBattle();
 }
-function setParty2D(){
- $('fMe').className='fighter f-me';$('fFoe').className='fighter f-foe';$('fAlly').className='fighter f-ally';
- $('fMe').innerHTML=dino(B.me.d,false);$('fFoe').innerHTML=dino(B.foe.d,true);
- if(B.ally){$('fAlly').hidden=false;$('fAlly').innerHTML=dino(B.ally.d,false)}else $('fAlly').hidden=true;
-}
+function setParty2D(){build2D()}
 const fnick=()=>P&&P.friend?P.friend.nick:'Arkadaşın';
 function renderParty(){
  const fr=fnick();
  $('hpMe').innerHTML=hpCard(B.me,'Sen');
- $('hpFoe').innerHTML=hpCard(B.foe,P.kind==='rakip'?fr:'');
+ $('hpFoe').innerHTML=foeHpHtml(P.kind==='rakip'?fr:'');
  if(B.ally){$('hpAlly').hidden=false;$('hpAlly').innerHTML=hpCard(B.ally,fr)}else $('hpAlly').hidden=true;
  const myTurn=B.turn===P.myKey&&!B.over&&!B.busy&&!P.waiting&&B.me.hp>0;
  $('aAtk').disabled=$('aDef').disabled=!myTurn;$('aSp').disabled=!myTurn||B.me.cd>0;
  const sp=SP[B.me.d.id];$('spInfo').textContent=B.me.cd>0?`${sp.n}: ${B.me.cd} tur sonra`:`${sp.n}: hazır!`;
- const tt=B.over?'':B.turn===P.myKey?' Sıra sende!':B.turn==='F'?` ${B.f.F.d.name} saldırmaya hazırlanıyor...`:` Sıra ${fr} adlı oyuncuda.`;
+ const cur=fget(B.turn);
+ const tt=B.over?'':B.turn===P.myKey?' Sıra sende!':B.turn[0]==='F'?` ${cur?cur.d.name:'Düşman'} saldırmaya hazırlanıyor...`:` Sıra ${fr} adlı oyuncuda.`;
  $('log').textContent=B.log+tt;
- if(!is3D()){$('fMe').classList.toggle('ko',B.me.hp<=0);$('fFoe').classList.toggle('ko',B.foe.hp<=0);if(B.ally)$('fAlly').classList.toggle('ko',B.ally.hp<=0)}
- renderGoal();
+ sync2D();renderGoal();
 }
-function hostAct(key,k){
+function hostAct(key,k,ti){
  if(!B||!B.party||B.over||B.turn!==key||B.busy)return;
- const x=B.f[key],t=P.kind==='rakip'?B.f[key==='H'?'G':'H']:B.f.F;if(x.hp<=0)return;
+ const x=B.f[key];if(!x||x.hp<=0)return;
+ const enemies=P.kind==='rakip'?[B.f[key==='H'?'G':'H']]:B.f.F.filter(alive);
+ let t=P.kind==='rakip'?enemies[0]:B.f.F[ti|0];if(!alive(t))t=enemies[0];if(!t)return;
  let txt;
  if(k==='def')txt=defend(x);
- else if(k==='sp'){if(x.cd>0)return;const sp=SP[x.d.id];if(!LOUD.includes(x.d.id))ev(['b',sp.n+'!']);txt=sp.f(x,t);x.cd=cdOf(x.d)}
+ else if(k==='sp'){if(x.cd>0)return;const sp=SP[x.d.id];if(!LOUD.includes(x.d.id))ev(['b',sp.n+'!']);txt=sp.f(x,t,enemies);x.cd=cdOf(x.d)}
  else{const d=dealt(x,t,1);txt=d?`${x.d.name} ısırdı: ${d} hasar.`:`${x.d.name} ıskaladı!`}
  if(key==='H')earnTurn();
  const who=key==='H'?(S.nick||'Oyuncu'):fnick();
  B.log=`${who}: ${txt}`;advance();
 }
 function partyCheck(){
- const f=B.f;for(const k of ['H','G','F'])if(f[k]&&f[k].hp<0)f[k].hp=0;
+ const f=B.f;for(const x of [f.H,f.G,...(f.F||[])])if(x&&x.hp<0)x.hp=0;
  if(P.kind==='rakip'){if(f.H.hp<=0)B.over='G';else if(f.G.hp<=0)B.over='H'}
- else{if(f.F.hp<=0)B.over='team';else if(f.H.hp<=0&&f.G.hp<=0)B.over='foe'}
+ else{if(!f.F.some(alive))B.over=f.F.every(x=>x.fled)?'fled':'team';else if(f.H.hp<=0&&f.G.hp<=0)B.over='foe'}
  if(B.over){publish();partyFinish();return true}return false;
 }
 function advance(){
  if(partyCheck())return;
- const order=P.kind==='rakip'?['H','G']:['H','G','F'];let i=order.indexOf(B.turn);
- for(let n=0;n<3;n++){i=(i+1)%order.length;const x=B.f[order[i]];if(x&&x.hp>0){B.turn=order[i];break}}
- const x=B.f[B.turn];x.cd=Math.max(0,x.cd-1);B.log+=bleedTick(x);
+ const order=P.kind==='rakip'?['H','G']:['H','G',...B.f.F.map((_,i)=>'F'+i)];let i=order.indexOf(B.turn);
+ for(let n=0;n<order.length;n++){i=(i+1)%order.length;if(alive(fget(order[i]))){B.turn=order[i];break}}
+ const x=fget(B.turn);x.cd=Math.max(0,x.cd-1);B.log+=bleedTick(x);
  if(partyCheck())return;
- if(x.stun){x.stun=0;B.log+=` ${x.d.name} sersemledi, turunu kaçırdı!`;B.busy=true;publish();setTimeout(()=>{if(B&&B.party&&!B.over){B.busy=false;advance()}},1200);return}
- if(B.turn==='F'){B.busy=true;publish();setTimeout(partyFoe,1000);return}
+ if(!alive(x))return advance();
+ const many=B.f.F&&B.f.F.length>3,foe=B.turn[0]==='F';
+ if(x.stun){x.stun=0;B.log+=` ${x.d.name} sersemledi, turunu kaçırdı!`;B.busy=true;publish();setTimeout(()=>{if(B&&B.party&&!B.over){B.busy=false;advance()}},foe&&many?500:1200);return}
+ if(foe){B.busy=true;publish();setTimeout(partyFoe,many?450:1000);return}
  publish();
 }
 function partyFoe(){
  if(!B||!B.party||B.over)return;B.busy=false;
- const F=B.f.F,alive=['H','G'].map(k=>B.f[k]).filter(x=>x.hp>0),t=alive[Math.floor(Math.random()*alive.length)];
- const r=botMove(F,t);
- if(r.flee){B.over='fled';B.log=r.txt;publish();partyFinish();return}
+ const F=fget(B.turn);if(!alive(F))return advance();
+ const tl=['H','G'].map(k=>B.f[k]).filter(alive),t=tl[Math.floor(Math.random()*tl.length)];
+ const r=botMove(F,t,tl);
+ if(r.flee){F.gone=1;F.fled=1}
  B.log=r.txt;advance();
 }
-function serF(x){return x?{id:x.d.id,k:x.key,hp:x.hp,mx:x.max,m:x.atkM,pw:x.pw,cd:x.cd,df:x.def,dg:x.dodge,sn:x.stun,rf:x.reflect,bl:x.bleed?[x.bleed.n,x.bleed.v]:0,rg:x.rage||0}:null}
-function deF(o,key){if(!o||typeof o!=='object'||!by[o.id])return null;const n=v=>+v||0;return {d:by[o.id],key,hp:n(o.hp),max:n(o.mx)||by[o.id].hp,atkM:n(o.m)||1,pw:Math.min(10000,n(o.pw))||by[o.id].atk,cd:n(o.cd),def:n(o.df),dodge:n(o.dg),stun:n(o.sn),reflect:n(o.rf),bleed:Array.isArray(o.bl)?{n:n(o.bl[0]),v:n(o.bl[1])}:null,rage:n(o.rg)}}
+function serF(x){if(!x)return null;const o={id:x.d.id,hp:x.hp,mx:x.max,m:x.atkM,pw:x.pw};
+ if(x.cd)o.cd=x.cd;if(x.def)o.df=x.def;if(x.dodge)o.dg=1;if(x.stun)o.sn=1;if(x.reflect)o.rf=1;if(x.bleed&&x.bleed.n)o.bl=[x.bleed.n,x.bleed.v];if(x.rage)o.rg=1;if(x.gone)o.go=1;if(x.fled)o.fl=1;if(x.sc&&x.sc!==1)o.sc=x.sc;return o}
+function deF(o,key){if(!o||typeof o!=='object'||!by[o.id])return null;const n=v=>+v||0;
+ return {d:by[o.id],key,hp:n(o.hp),max:n(o.mx)||by[o.id].hp,atkM:n(o.m)||1,sc:n(o.sc)||1,pw:Math.min(10000,n(o.pw))||by[o.id].atk,cd:n(o.cd),def:n(o.df),dodge:n(o.dg),stun:n(o.sn),reflect:n(o.rf),bleed:Array.isArray(o.bl)?{n:n(o.bl[0]),v:n(o.bl[1])}:null,rage:n(o.rg),gone:n(o.go),fled:n(o.fl)}}
 function publish(){
  if(!P||P.role!=='host')return;P.n++;
- const st={n:P.n,m:P.match,kind:P.kind,mode:P.mode,map:S.map,turn:B.turn,over:B.over,busy:B.busy?1:0,log:String(B.log).slice(-300),ev:EV.splice(0).slice(-14),f:{H:serF(B.f.H),G:serF(B.f.G),F:serF(B.f.F)}};
+ const st={n:P.n,m:P.match,kind:P.kind,mode:P.mode,map:S.map,turn:B.turn,over:B.over,busy:B.busy?1:0,log:String(B.log).slice(-200),ev:EV.splice(0).slice(-16),f:{H:serF(B.f.H),G:serF(B.f.G),F:(B.f.F||[]).map(serF)}};
  P.r.presence({st,cfg:cfg()}).catch(()=>{});renderBattle();
 }
 function guestApply(st){
  if(!st||typeof st!=='object'||!(+st.n>P.seen))return;P.seen=+st.n;
- const f=st.f||{},H=deF(f.H,'H'),G=deF(f.G,'G'),F=deF(f.F,'F');if(!H||!G)return;
+ const f=st.f||{},H=deF(f.H,'H'),G=deF(f.G,'G');if(!H||!G)return;
+ const Fs=Array.isArray(f.F)?f.F.slice(0,10).map((o,i)=>deF(o,'F'+i)).filter(Boolean):[];
  P.kind=st.kind==='rakip'?'rakip':'dost';P.mode=st.mode==='3d'?'3d':'2d';
+ if(P.kind==='dost'&&!Fs.length)return;
  if(MAPS[st.map]&&st.map!==S.map){S.map=st.map;renderMaps();renderBg();if(T)buildWorld()}
  const over=['H','G','team','foe','fled'].includes(st.over)?st.over:null;
- B={party:true,f:{H,G,F:P.kind==='dost'?F:null},turn:['H','G','F'].includes(st.turn)?st.turn:'H',over,busy:!!st.busy,log:String(st.log||'').slice(0,300)};
- if(P.kind==='dost'&&!B.f.F)return;
+ B={party:true,f:{H,G,F:P.kind==='dost'?Fs:[]},turn:/^(H|G|F\d)$/.test(st.turn)?st.turn:'H',over,busy:!!st.busy,log:String(st.log||'').slice(0,300)};
  mapRoles();P.waiting=false;
  if(+st.m!==P.visMatch){P.match=+st.m;enterPartyView()}
- if(Array.isArray(st.ev))st.ev.slice(0,14).forEach(e=>{if(Array.isArray(e)&&typeof e[0]==='string')playEv(e)});
+ if(Array.isArray(st.ev))st.ev.slice(0,16).forEach(e=>{if(Array.isArray(e)&&typeof e[0]==='string')playEv(e)});
  renderBattle();if(B.over)partyFinish();
 }
 function guestReq(k){
  if(!B||B.over||B.turn!=='G'||P.waiting||B.me.hp<=0)return;if(k==='sp'&&B.me.cd>0)return;
  P.reqN=Math.max(P.reqN,P.lastReq)+1;P.waiting=true;earnTurn();
- P.r.presence({req:{n:P.reqN,k}}).catch(()=>{P.waiting=false});renderBattle();
+ P.r.presence({req:{n:P.reqN,k,t:B.t||0}}).catch(()=>{P.waiting=false});renderBattle();
  setTimeout(()=>{if(P&&P.waiting){P.waiting=false;renderBattle()}},4000);
 }
 function partyFinish(){
@@ -974,7 +1108,7 @@ function partyFinish(){
  if(P.role==='host'&&B.wid&&T){const w=T.wild.find(x=>x.id===B.wid);if(w){if(o==='team'||o==='fled')killWild(w.id);else{w.busy=false;w.cool=12;w.chase=null}}}
  if(o==='left'){title='Parti bitti';text='Arkadaşın ayrıldı.'}
  else{won=dost?(o==='team'||o==='fled'):o===P.myKey;
-  if(P.paid!==P.match){P.paid=P.match;r=won?(o==='fled'?Math.round(reward(B.f.F.d)/20)*10:reward(dost?B.f.F.d:B.foe.d)):50;S.points+=r;if(won&&o!=='fled')S.wins++;save();renderTop()}
+  if(P.paid!==P.match){P.paid=P.match;r=won?(dost?B.f.F.reduce((a,x)=>a+Math.round(reward(x.d)*(x.sc||1)/(x.fled?20:10))*10,0):reward(B.foes[0].d)):50;sfx(won?'win':'lose');S.points+=r;if(won&&o!=='fled')S.wins++;save();renderTop()}
   title=dost?(o==='fled'?'Rakip kaçtı!':won?'Kazandınız!':'Kaybettiniz'):(won?'Kazandın!':'Kaybettin');
   text=dost?(won?'Birlikte çok iyi savaştınız!':'Bir dahakine birlikte yenersiniz.'):(won?`${fnick()} adlı oyuncuyu yendin!`:`${fnick()} bu sefer kazandı.`)}
  setTimeout(()=>{if(!P)return;const box=$('result');box.innerHTML='';const d=document.createElement('div');
@@ -1021,7 +1155,7 @@ function init3D(){
  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,far:80});scene.add(sun,sun.target);
  const pl=new THREE.PointLight(0xff5a12,2,40);scene.add(pl);
  T={R,scene,cam,hemi,sun,pl,world:null,wild:[],wildKey:'',P:{x:0,z:0,yaw:0},keys:new Set(),near:null,nearT:0,eye:2,speed:8,bob:0,
-  fx:[],t:0,shake:0,lunge:{me:0,foe:0,ally:0},hit:{me:0,foe:0,ally:0},koT:0,pw:null,pa:null,last:performance.now(),oy:0,op:.35,oz:1,drag:0,self:null,frG:null,frN:null,sendT:0,wlT:0,tipTxt:'',nearDirty:0,wid:0};
+  fx:[],t:0,shake:0,lunge:{me:0,foe:0,ally:0},hit:{me:0,foe:0,ally:0},koT:0,pw:null,pa:null,pf:[],mark:null,last:performance.now(),oy:0,op:.35,oz:1,drag:0,self:null,frG:null,frN:null,sendT:0,wlT:0,tipTxt:'',nearDirty:0,wid:0};
  const ro3=new ResizeObserver(()=>{const w=arena.clientWidth,h=arena.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()});ro3.observe(arena);
  buildWorld();
  requestAnimationFrame(loop3D);
@@ -1094,38 +1228,49 @@ function enterExplore(){
 function startFight(w,attacked){
  const me=by[S.active],P0=T.P;
  hideAsk();
- B={me:mk(me,'me',false,myPw(me)),foe:mk(w.d,'foe',true),busy:false,over:false,wild:w,log:attacked?`${w.d.name} sana saldırdı! Kazanırsan +${fmt(rew(w.d))} puan.`:`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rew(w.d))} puan.`};
+ const n=foeCount(me),list=pickFoes(me,n,w.d),sc=groupScale(me,n);
+ B={me:mk(me,'me',false,myPw(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false,wild:w};
+ B.log=(attacked?`${w.d.name} sana saldırdı! `:'')+(n>1?introLog():`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rewAll())} puan.`);
  w.busy=true;w.chase=null;T.keys.clear();T.near=null;$('near').hidden=true;
  if(attacked){P0.yaw=Math.atan2(w.g.position.z-P0.z,w.g.position.x-P0.x);banner('SALDIRI!')}
- const D=w.g.userData.reach+3+me.sz*1.5;
- const ex=P0.x+Math.cos(P0.yaw)*D,ez=P0.z+Math.sin(P0.yaw)*D;
- w.g.position.set(ex,0,ez);w.bx=ex;w.bz=ez;w.g.rotation.y=Math.atan2(-(P0.z-ez),P0.x-ex);
- T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.koT=0;T.oy=0;w.g.rotation.x=0;setSelf();
+ else if(n>1)banner(me.boss?'BOSS SAVAŞI!':n+' DİNOZOR!');
+ clearParty3D();
+ const models=[w.g,...list.slice(1).map(d=>{const g=build3D(d);T.scene.add(g);return g})];
+ T.pf=placeFoes3D(models).map((p,i)=>({d:list[i],g:p.g,bx:p.bx,bz:p.bz,own:i>0}));
+ T.lunge={};T.hit={};T.koT=0;T.oy=0;setSelf();
  if(isGuest3())P.r.presence({bw:w.id}).catch(()=>{});
  setPh('f');
  arena.classList.remove('exploring');renderBattle();
+}
+/* stand the foes in rows in front of the player, facing them */
+function placeFoes3D(models){
+ const P0=T.P,fx=Math.cos(P0.yaw),fz=Math.sin(P0.yaw),n=models.length,me=B.me.d;
+ const per=n<=3?n:5,maxR=Math.max(...models.map(g=>g.userData.reach)),sp=Math.max(...models.map(g=>g.userData.s))*3.4+1.2;
+ const D=maxR+3+me.sz*1.5+(B.ally?1.5:0)+(n>1?1.5:0);
+ return models.map((g,i)=>{const r=Math.floor(i/per),c=i%per,cnt=Math.min(per,n-r*per),lat=(c-(cnt-1)/2)*sp+(r%2?sp/2:0),fw=D+r*sp*1.1;
+  const bx=P0.x+fx*fw-fz*lat,bz=P0.z+fz*fw+fx*lat;g.position.set(bx,0,bz);g.rotation.y=Math.atan2(-(P0.z-bz),P0.x-bx);g.rotation.x=0;g.visible=true;return {g,bx,bz}});
 }
 function endFight(win){
  const w=B.wild,P0=T.P;
  const back=()=>{w.busy=false;w.g.rotation.x=0;w.chase=null;w.cool=12;w.hold=0;w.atk=0;
   P0.x=Math.max(-88,Math.min(88,P0.x-Math.cos(P0.yaw)*10));P0.z=Math.max(-88,Math.min(88,P0.z-Math.sin(P0.yaw)*10));
   w.g.position.x=clampM(w.g.position.x+Math.cos(P0.yaw)*12);w.g.position.z=clampM(w.g.position.z+Math.sin(P0.yaw)*12);w.tx=w.g.position.x;w.tz=w.g.position.z};
+ clearParty3D();
  if(isGuest3()){P.killN=Math.max(Date.now(),(P.killN||0)+1);P.r.presence(win?{bw:null,kill:{n:P.killN,w:w.id}}:{bw:null}).catch(()=>{});
   if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w)}else back()}
  else if(win){T.scene.remove(w.g);T.wild=T.wild.filter(x=>x!==w);spawnWild()}
  else back();
  enterExplore();
 }
-function clearParty3D(){if(!T)return;if(T.pw)T.scene.remove(T.pw.g);if(T.pa)T.scene.remove(T.pa.g);T.pw=T.pa=null}
+function clearParty3D(){if(!T)return;for(const p of T.pf||[])if(p.own)T.scene.remove(p.g);if(T.pa)T.scene.remove(T.pa.g);T.pf=[];T.pa=null;T.pw=null;if(T.mark)T.mark.visible=false}
 function setParty3D(){
  for(const w of T.wild)w.g.visible=false;clearParty3D();setSelf();
- T.eye=eyeH(B.me.d);T.koT=0;T.lunge={me:0,foe:0,ally:0};T.hit={me:0,foe:0,ally:0};T.oy=0;
- const P0=T.P,fx=Math.cos(P0.yaw),fz=Math.sin(P0.yaw);
- const g=build3D(B.foe.d),D=g.userData.reach+3+B.me.d.sz*1.5+(B.ally?1.5:0);
- const bx=P0.x+fx*D,bz=P0.z+fz*D;
- g.position.set(bx,0,bz);g.rotation.y=Math.atan2(-(P0.z-bz),P0.x-bx);T.scene.add(g);T.pw={d:B.foe.d,g,bx,bz};
- if(B.ally){const a=build3D(B.ally.d),side=2.8+a.userData.s*1.4,ax=P0.x+fx*.5-fz*side,az=P0.z+fz*.5+fx*side;
-  a.position.set(ax,0,az);a.rotation.y=Math.atan2(-(bz-az),bx-ax);T.scene.add(a);T.pa={d:B.ally.d,g:a,bx:ax,bz:az}}
+ T.eye=eyeH(B.me.d);T.koT=0;T.lunge={};T.hit={};T.oy=0;
+ const models=B.foes.map(x=>{const g=build3D(x.d);T.scene.add(g);return g});
+ T.pf=placeFoes3D(models).map((p,i)=>({d:B.foes[i].d,g:p.g,bx:p.bx,bz:p.bz,own:true}));
+ if(B.ally){const P0=T.P,fx=Math.cos(P0.yaw),fz=Math.sin(P0.yaw),c=T.pf[0];
+  const a=build3D(B.ally.d),side=2.8+a.userData.s*1.4,ax=P0.x+fx*.5-fz*side,az=P0.z+fz*.5+fx*side;
+  a.position.set(ax,0,az);a.rotation.y=Math.atan2(-(c.bz-az),c.bx-ax);T.scene.add(a);T.pa={d:B.ally.d,g:a,bx:ax,bz:az}}
 }
 function build3D(d){
  const g=new THREE.Group();g.rotation.order='YZX';
@@ -1179,9 +1324,7 @@ function build3D(d){
  }
  g.scale.setScalar(d.sz);Object.assign(g.userData,{s:d.sz,reach:reach*d.sz,hh:hh*d.sz});return g;
 }
-function posOf(side){
- if(side==='me')return [T.P.x+Math.cos(T.P.yaw)*1.5,0,T.P.z+Math.sin(T.P.yaw)*1.5];
- const w=side==='ally'?T.pa:(B&&B.party?T.pw:B&&B.wild);if(!w)return null;return [w.g.position.x,0,w.g.position.z]}
+function posOf(s){if(s==='me')return [T.P.x+Math.cos(T.P.yaw)*1.5,0,T.P.z+Math.sin(T.P.yaw)*1.5];const p=s==='ally'?T.pa:(T.pf||[])[+String(s).slice(3)];if(!p)return null;return [p.g.position.x,0,p.g.position.z]}
 function fx3D(kind,side){
  const p=posOf(side);if(!p)return;const [px,,pz]=p;
  if(kind==='spikes'){const m=new THREE.MeshStandardMaterial({color:0xe8dcc0,flatShading:true});
@@ -1287,8 +1430,8 @@ function updFriend(dt){
 }
 function animFoe(w,koFoe,dt,P0,towardX,towardZ,key){
  const e=w.g;let dx=w.bx-towardX,dz=w.bz-towardZ;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
- const lf=T.lunge[key],back=Math.sin(lf*Math.PI)*1.8;T.lunge[key]=Math.max(0,lf-dt*3.5);
- const h=T.hit[key],jit=h>0?Math.sin(h*40)*.18*h:0;T.hit[key]=Math.max(0,h-dt*2.5);
+ const lf=T.lunge[key]||0,back=Math.sin(lf*Math.PI)*1.8;T.lunge[key]=Math.max(0,lf-dt*3.5);
+ const h=T.hit[key]||0,jit=h>0?Math.sin(h*40)*.18*h:0;T.hit[key]=Math.max(0,h-dt*2.5);
  e.position.set(w.bx-dx*back-dz*jit,0,w.bz-dz*back+dx*jit);
  const s=e.userData.s;e.scale.set(s,s*(1+Math.sin(T.t*3+(key==='ally'?1:0))*.02),s);
  e.rotation.x+=((koFoe?1.45:0)-e.rotation.x)*Math.min(1,dt*4);
@@ -1337,19 +1480,24 @@ function loop3D(now){
    else setTip('Yürü: W A S D ya da oklar · Bak: fareyle sürükle · V: arkadan gör');
   }
  }else{
-  const w=B.party?T.pw:B.wild;
+  const L=T.pf||[],ti=Math.max(0,Math.min(L.length-1,B.t||0)),w=L[ti];
   if(w){
+   let cx=0,cz=0;for(const p of L){cx+=p.bx;cz+=p.bz}cx/=L.length;cz/=L.length;
    let dx=w.bx-P0.x,dz=w.bz-P0.z;const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
-   const l=T.lunge.me,fwd=Math.sin(l*Math.PI)*2.2;T.lunge.me=Math.max(0,l-dt*3.5);T.hit.me=Math.max(0,T.hit.me-dt*2.5);
+   const l=T.lunge.me||0,fwd=Math.sin(l*Math.PI)*2.2;T.lunge.me=Math.max(0,l-dt*3.5);T.hit.me=Math.max(0,(T.hit.me||0)-dt*2.5);
    const ko=!!(B.me&&B.me.hp<=0);
    if(tp&&T.self){const s=T.self,fy=Math.atan2(dz,dx);s.position.set(P0.x+dx*fwd,0,P0.z+dz*fwd);s.rotation.y=-fy;s.rotation.x+=((ko?1.45:0)-s.rotation.x)*Math.min(1,dt*4);
-    camTP(P0.x+dx*len*.4,Math.max(1.4,T.eye*.7),P0.z+dz*len*.4,fy+.3,len*.4+(5+meD.sz*4)*T.oz)}
+    const ccx=cx-P0.x,ccz=cz-P0.z,cl=Math.hypot(ccx,ccz)||1;
+    camTP(P0.x+ccx*.4,Math.max(1.4,T.eye*.7),P0.z+ccz*.4,Math.atan2(ccz,ccx)+.3,cl*.45+(5+meD.sz*4+(L.length>1?L.length*.6:0))*T.oz)}
    else{let ey=T.eye,roll=0;
     if(ko){T.koT=Math.min(1,T.koT+dt*1.5);ey=T.eye*(1-T.koT*.65);roll=T.koT*.6}
     cam.position.set(P0.x+dx*fwd,ey,P0.z+dz*fwd);
     cam.lookAt(w.bx,Math.max(1,Math.min(ey,w.g.userData.hh*.8)),w.bz);if(roll)cam.rotateZ(roll)}
-   animFoe(w,B.foe&&B.foe.hp<=0,dt,P0,P0.x,P0.z,'foe');
-   if(B.party&&T.pa)animFoe(T.pa,B.ally&&B.ally.hp<=0,dt,P0,w.bx,w.bz,'ally');
+   L.forEach((p,i)=>{const x=B.foes&&B.foes[i];animFoe(p,!!x&&x.hp<=0&&!x.fled,dt,P0,P0.x,P0.z,'foe'+i);if(x&&x.fled)p.g.visible=false});
+   if(B.ally&&T.pa)animFoe(T.pa,B.ally.hp<=0,dt,P0,w.bx,w.bz,'ally');
+   if(!T.mark){T.mark=new THREE.Mesh(new THREE.ConeGeometry(.45,1,8),new THREE.MeshBasicMaterial({color:0xffd04a}));T.mark.rotation.x=Math.PI;T.scene.add(T.mark)}
+   const tf=B.foes&&B.foes[ti];T.mark.visible=L.length>1&&alive(tf);
+   if(T.mark.visible){T.mark.position.set(w.g.position.x,w.g.userData.hh+1.6+Math.sin(T.t*4)*.25,w.g.position.z);T.mark.rotation.y+=dt*3}
   }
  }
  if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.y+=(Math.random()-.5)*T.shake*.6;T.shake*=.92}
