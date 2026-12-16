@@ -720,7 +720,10 @@ function dealt(a,t,mult,noDodge){
 }
 function defend(x){x.def=.5;return `${x.d.name} savunmaya geçti ve ${heal(x,.08)} can kazandı.`}
 /* Kıyamet Rex gets furious when hurt and turns into the Titan */
-function maybeTitan(x){if(!x.d.boss||x.titan||x.hp<=0||x.hp>=x.max*.4)return;x.titan=1;const h=Math.round(x.max*.5);x.hp=Math.min(x.max,x.hp+h);ev(['T',x.key]);ev(['t',x.key,'+'+fmt(h)])}
+function maybeTitan(x){if(!x.d.boss||x.titan||x.hp<=0||x.hp>=x.max*.4)return;x.titan=1;const h=Math.round(x.max*.5);x.hp=Math.min(x.max,x.hp+h);ev(['T',x.key]);ev(['t',x.key,'+'+fmt(h)]);
+ /* every enemy dinosaur comes back stronger: 1000 health, power 55, the fallen rise again */
+ const foes=B.party?(P&&P.kind==='dost'&&(x.key==='H'||x.key==='G')?B.f.F:[]):(x===B.me?B.foes:[]);
+ if(foes.length){for(const e of foes){e.hp=e.max=1000;e.pw=55;e.atkM=1;e.gone=0;e.fled=0;e.stun=0;e.bleed=null;e.rage=0;e.def=0;e.dodge=0;ev(['t',e.key,'Dirildi!'])}setTimeout(()=>banner('DÜŞMANLAR DİRİLDİ!'),900)}}
 const TITAN=['Meteor Yağmuru','Lav Tsunamisi','Titan Kükremesi'];
 function titanMove(x,i,enemies){
  x.tc[i]=3;
@@ -1556,7 +1559,7 @@ function loop3D(now){
     if(ko){T.koT=Math.min(1,T.koT+dt*1.5);ey=T.eye*(1-T.koT*.65);roll=T.koT*.6}
     cam.position.set(P0.x+dx*fwd,ey,P0.z+dz*fwd);
     cam.lookAt(w.bx,Math.max(1,Math.min(ey,w.g.userData.hh*.8)),w.bz);if(roll)cam.rotateZ(roll)}
-   L.forEach((p,i)=>{const x=B.foes&&B.foes[i];p.g.userData.tm=x&&x.titan?1.6:1;animFoe(p,!!x&&x.hp<=0&&!x.fled,dt,P0,P0.x,P0.z,'foe'+i);if(x&&x.fled)p.g.visible=false});
+   L.forEach((p,i)=>{const x=B.foes&&B.foes[i];p.g.userData.tm=x&&x.titan?1.6:1;animFoe(p,!!x&&x.hp<=0&&!x.fled,dt,P0,P0.x,P0.z,'foe'+i);p.g.visible=!(x&&x.fled)});
    if(B.ally&&T.pa)T.pa.g.userData.tm=B.ally.titan?1.6:1;
    if(B.ally&&T.pa)animFoe(T.pa,B.ally.hp<=0,dt,P0,w.bx,w.bz,'ally');
    if(!T.mark){T.mark=new THREE.Mesh(new THREE.ConeGeometry(.45,1,8),new THREE.MeshBasicMaterial({color:0xffd04a}));T.mark.rotation.x=Math.PI;T.scene.add(T.mark)}
