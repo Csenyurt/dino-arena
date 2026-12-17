@@ -176,6 +176,14 @@ body.noscroll{overflow:hidden}
 .card.on{border-color:var(--green);box-shadow:0 0 0 3px rgba(95,191,63,.3)}
 .card .pic{background:radial-gradient(ellipse at 50% 85%,#4a2a1c,#1e110c 70%);border-radius:12px;aspect-ratio:220/150}
 .card .pic svg{width:100%;height:100%}
+.card .pic{position:relative;overflow:hidden}
+.hellpic{background:radial-gradient(ellipse at 50% 105%,#ffb02e 0,#ff4d0a 18%,#8a1204 45%,#1e0302 80%)!important;box-shadow:inset 0 0 30px rgba(255,60,10,.5)}
+.hellpic .fl{position:absolute;left:0;bottom:0;width:100%;height:75%}
+.hellpic>svg:last-child{position:relative;z-index:1}
+.hellpic .fl path{transform-box:fill-box;transform-origin:50% 100%;animation:flick .8s ease-in-out infinite alternate}
+.hellpic .fl circle{animation:ember 2.4s linear infinite}
+@keyframes flick{0%{transform:scale(1,1) skewX(0)}50%{transform:scale(.92,1.12) skewX(-4deg)}100%{transform:scale(1.05,.85) skewX(4deg)}}
+@keyframes ember{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-90px);opacity:0}}
 .card h3{font:400 21px/1.1 "Lilita One",sans-serif;margin:2px 0 0}
 .card .fact{font-size:14px;color:var(--mute)}
 .card .sp{font-size:14px;background:#3d2312;border-radius:10px;padding:6px 10px}
@@ -219,7 +227,7 @@ body.noscroll{overflow:hidden}
 .foot{margin-top:28px;text-align:center}
 .foot button{background:transparent;color:var(--mute);text-decoration:underline;font-size:14px}
 @media(max-width:600px){.b-run{bottom:130px}.joy{width:116px;height:116px}.m3d.exploring .b-view{top:auto;bottom:92px;right:14px}.hp{width:47%;padding:6px 8px}.hp .nm{font-size:16px}.btn{font-size:16px;padding:10px 6px}.btn small{font-size:12px}.fighter{width:48%}.f-me{left:0}.f-foe{right:0}.f-ally{width:34%;left:18%}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}.tip{font-size:12px}.lobby .menu{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.burst i{animation:none!important;display:none}.arena.hell::after,.met,.wave{animation:none!important}.hit,.dmg,.quake,.banner,.rock,.spk path,.plus.go{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.hellpic .fl path,.hellpic .fl circle{animation:none!important}.burst i{animation:none!important;display:none}.arena.hell::after,.met,.wave{animation:none!important}.hit,.dmg,.quake,.banner,.rock,.spk path,.plus.go{animation:none!important}}
 </style>
 </head>
 <body>
@@ -854,8 +862,14 @@ function finish(win){
 }
 
 /* ---------- cards & tabs ---------- */
+const HELLPIC=(()=>{let f='',e='';const xs=[8,30,52,74,96,118,140,162,184,206];
+ xs.forEach((x,i)=>{const h=48+((i*37)%30),w=26+((i*13)%10),d=(i*.13).toFixed(2);
+  const fl=(c,k,o)=>`<path d="M${x-w*k/2} 100 Q${x-w*k/2} ${100-h*k*.55} ${x} ${100-h*k} Q${x+w*k/2} ${100-h*k*.55} ${x+w*k/2} 100Z" fill="${c}" opacity="${o}" style="animation-delay:-${d}s"/>`;
+  f+=fl('#ff2a08',1,.85)+fl('#ff8a1a',.7,.9)+fl('#ffd04a',.4,.95)});
+ for(let i=0;i<12;i++)e+=`<circle cx="${(i*19+7)%220}" cy="${96-(i*7)%20}" r="${1.2+(i%3)*.6}" fill="#ffcf6a" style="animation-delay:-${(i*.37).toFixed(2)}s"/>`;
+ return `<svg class="fl" viewBox="0 0 220 100" preserveAspectRatio="none" aria-hidden="true">${f}${e}</svg>`})();
 function statRow(l,v,max){return `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div><b>${fmt(v)}</b></div>`}
-function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.boss?'<span class="badge">BOSS</span>':d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic">${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,80)}${btn}</div>`}
+function cardHtml(d,btn){const sp=SP[d.id];return `<div class="card${d.price>=10000||d.secret?' strong':''}${S.active===d.id&&tab==='mine'?' on':''}">${d.boss?'<span class="badge">BOSS</span>':d.price>=10000?'<span class="badge">Süper güçlü</span>':d.secret?'<span class="badge">Gizli canavar</span>':''}<div class="pic${d.boss?' hellpic':''}">${d.boss?HELLPIC:''}${dino(d,false)}</div><h3>${d.name}</h3><div class="fact">Boyu yaklaşık ${d.len}. ${d.fact}</div><div class="sp">Özel güç: <b>${sp.n}</b>, ${sp.k}</div>${statRow('Can',d.hp,540)}${statRow('Güç',d.atk,80)}${btn}</div>`}
 function renderShop(){
  $('shopGrid').innerHTML=DINOS.filter(d=>d.price>0).sort((a,b)=>a.price-b.price).map(d=>{const own=S.owned.includes(d.id),can=S.points>=d.price;
   return cardHtml(d,`<div class="price">${fmt(d.price)} ${boneSvg}</div><button class="btn b-go" data-buy="${d.id}" ${own||!can?'disabled':''}>${own?'Bu sende var':can?'Satın al':`${fmt(d.price-S.points)} puan daha lazım`}</button>`)}).join('')
