@@ -71,6 +71,7 @@ body.noscroll{overflow:hidden}
 .hhud{position:absolute;top:10px;left:10px;z-index:5;background:rgba(22,13,10,.84);border:2px solid var(--line);border-radius:14px;padding:8px 12px;width:min(260px,55%);font-size:14px;font-weight:800}
 .hrow{display:grid;grid-template-columns:3.8em minmax(0,1fr);gap:6px;align-items:center;margin-bottom:4px}.hrow .bar{margin:0;height:10px}
 .hstat{color:var(--gold)}.harrow small{color:#7fd4ff;font-size:13px;font-weight:800}
+.aball{position:absolute;z-index:6;pointer-events:none;filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}.aball svg{width:100%;height:100%;display:block}
 .hgun{color:var(--mute);font-size:13px}
 .b-fire{display:none;position:absolute;right:16px;bottom:16px;z-index:5;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a5a,var(--red) 60%,#8a1a0a);border:3px solid #ffd04a;color:#fff;font-weight:900;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 5px 0 rgba(0,0,0,.45)}
 .b-fire small{display:block;font-size:11px;opacity:.85}.b-fire:active{transform:scale(.94)}
@@ -574,7 +575,7 @@ const SP={
  raptor:{n:'Orak Pençe',k:'2,2 kat kritik vuruş',f:(a,t)=>`Orak pençe: ${dealt(a,t,2.2)} hasar!`},
  para:{n:'Trompet Sesi',k:'rakibi 1 tur sersemletir',f:(a,t)=>{ev(['b','TUUUUUT!']);const x=dealt(a,t,1);if(x)t.stun=1;return `Trompet sesi! ${x} hasar, rakip sersemledi.`}},
  stego:{n:'Diken Kuyruk',k:'2 kat + hasar yansıtır',f:(a,t)=>{a.reflect=1;return `Diken kuyruk: ${dealt(a,t,2)} hasar! Sıradaki saldırıyı geri yansıtacak.`}},
- anky:{n:'Topuz Kuyruk',k:'1,8 kat + sersemletir',f:(a,t)=>{ev(['q']);const x=dealt(a,t,1.8);if(x)t.stun=1;return `Topuz kuyruk: ${x} hasar, rakip sersemledi!`}},
+ anky:{n:'Zırh Topu',k:'topa dönüşüp düşmana yuvarlanır, 2 kat + sersemletir',f:(a,t)=>{ev(['O',a.key,t.key]);ev(['q']);const x=dealt(a,t,2);if(x)t.stun=1;return `Zırhlı top gibi yuvarlandı: ${x} hasar, rakip sersemledi!`}},
  trike:{n:'Boynuz Hücumu',k:'2,5 kat boynuz darbesi',f:(a,t)=>`Üç boynuzla hücum: ${dealt(a,t,2.5)} hasar!`},
  allo:{n:'Pusu',k:'2 kat + 3 tur kanama',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.bleed={n:3,v:Math.round((a.pw||a.d.atk)*.4)};return `Pusudan saldırdı: ${x} hasar, rakip kanıyor!`}},
  carno:{n:'Boğa Toslaması',k:'2 kat + sersemletir',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.stun=1;return `Boynuzlarla tosladı: ${x} hasar, rakip sersemledi!`}},
@@ -756,11 +757,39 @@ function rocks(s){if(is3D()){fx3D('rocks',s);return}
 /* party keys (H, G, F0..F9) to screen slots (me, ally, foe0..) */
 function sideFor(k){if(!B||!B.party||!P)return k;if(k===P.myKey)return 'me';if(k[0]==='F')return 'foe'+(+k.slice(1)||0);if(k==='H'||k==='G')return P.kind==='rakip'?'foe0':'ally';return null}
 function playEv(e){const k=e[0],s=(k==='b'||k==='q')?null:sideFor(String(e[1]));
- if(k==='l')lunge(s,e[2]?sideFor(String(e[2])):null);else if(k==='t')float(s,String(e[2]).slice(0,12));
- else if(k==='h'){const go=()=>{float(s,'-'+fmt(+e[2]||0));hitAnim(s);burst(s);sfx('bite')};if(performance.now()-lastRun<80)setTimeout(go,is3D()?200:250);else go()}
+ if(k==='O'){ballRoll(s,sideFor(String(e[2])));return}
+ if(k==='l'){if((BALL[s]||0)>performance.now())return;lunge(s,e[2]?sideFor(String(e[2])):null)}else if(k==='t')float(s,String(e[2]).slice(0,12));
+ else if(k==='h'){const go=()=>{float(s,'-'+fmt(+e[2]||0));hitAnim(s);burst(s);sfx('bite')};if(performance.now()-lastRun<80)setTimeout(go,performance.now()-ballT<80?380:is3D()?200:250);else go()}
  else if(k==='b'){const t=String(e[1]).slice(0,40);banner(t);sfx(/TUU/.test(t)?'horn':/ROO|AAAO|KIYAMET|ÖFKE/.test(t)?'roar':'power')}
  else if(k==='q'){quake();sfx('quake')}else if(k==='s'){spikes(s)}else if(k==='r'){rocks(s);sfx('rocks')}
  else if(k==='T'){banner('TİTAN KIYAMET!');quake();sfx('roar');hellOn();renderBattle()}else if(k==='M'){meteors(s);sfx('rocks')}else if(k==='W'){lavaWave(s);sfx('quake')}}
+/* Ankylosaurus curls into an armoured ball and rolls into the target */
+const BALL={};let ballT=0;
+const BALLSVG=(()=>{let st='';for(let r=0;r<4;r++)for(let i=0;i<8;i++){const a=i/8*Math.PI*2+r*.4,R=14+r*9;st+=`<path d="M${(50+Math.cos(a)*R).toFixed(1)} ${(50+Math.sin(a)*R).toFixed(1)} l4 -10 l4 10z" fill="#e8dcc0" stroke="#5a4628" stroke-width="1.5" transform="rotate(${(a*57.3+90).toFixed(0)} ${(50+Math.cos(a)*R).toFixed(1)} ${(50+Math.sin(a)*R).toFixed(1)})"/>`}
+ return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#8a7448" stroke="#3a2a14" stroke-width="3"/><path d="M14 40 Q50 22 86 40 M10 58 Q50 44 90 58 M16 76 Q50 66 84 76" stroke="#5d4c2c" stroke-width="3" fill="none"/>${st}<circle cx="34" cy="30" r="9" fill="#d8c79a" opacity=".35"/><circle cx="74" cy="72" r="9" fill="#5a4628" stroke="#3a2a14" stroke-width="2"/></svg>`})();
+function ballRoll(s,ts){if(!s||!ts)return;BALL[s]=performance.now()+950;lastRun=ballT=performance.now();sfx('rocks');
+ if(is3D()&&arena.classList.contains('m3d')){ball3D(s,ts);return}
+ const el=elFor(s),te=elFor(ts);if(!el||!te||el.hidden)return;
+ const ar=arena.getBoundingClientRect(),a=el.getBoundingClientRect(),b=te.getBoundingClientRect(),size=Math.max(50,Math.min(150,a.height*.62));
+ const ax=a.left+a.width/2-ar.left,dir=b.left+b.width/2>a.left+a.width/2?1:-1,dx=(b.left+b.width/2)-(a.left+a.width/2)-dir*(b.width*.22+size*.35),dy=(b.bottom-a.bottom)*.85;
+ const d=document.createElement('div');d.className='aball';d.innerHTML=BALLSVG;d.style.cssText=`width:${size}px;height:${size}px;left:${ax-size/2}px;top:${a.bottom-ar.top-size}px`;arena.appendChild(d);
+ el.style.visibility='hidden';const turn=dir*Math.abs(dx)/(size*Math.PI)*360;
+ const an=d.animate([{transform:'translate(0,0) rotate(0deg) scale(.45)',offset:0},{transform:'translate(0,0) rotate(0deg) scale(1)',offset:.12},
+  {transform:`translate(${dx}px,${dy}px) rotate(${turn}deg)`,offset:.4},{transform:`translate(${dx-dir*size*.25}px,${dy-size*.35}px) rotate(${turn-dir*60}deg)`,offset:.5},
+  {transform:`translate(${dx-dir*size*.4}px,${dy}px) rotate(${turn-dir*90}deg)`,offset:.58},{transform:'translate(0,0) rotate(0deg) scale(1)',offset:.92},{transform:'translate(0,0) rotate(0deg) scale(.45)',offset:1}],{duration:950,easing:'ease-in-out'});
+ const done=()=>{d.remove();el.style.visibility=''};an.onfinish=done;setTimeout(done,1100);
+}
+function ball3D(s,ts){const p=posOf(s),q=posOf(ts);if(!p||!q)return;
+ const g=s==='me'?T.self:s==='ally'?(T.pa&&T.pa.g):((T.pf||[])[+String(s).slice(3)]||{}).g,sc=g?(g.userData.s||1):1,r=1.15*sc;
+ const grp=new THREE.Group(),inner=new THREE.Group();grp.add(inner);
+ const shell=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),new THREE.MeshStandardMaterial({color:0x8a7448,flatShading:true,roughness:.9}));shell.castShadow=true;inner.add(shell);
+ const sm=new THREE.MeshStandardMaterial({color:0x5a4628,flatShading:true}),cg=new THREE.ConeGeometry(.18*sc,.45*sc,5),ig=new THREE.IcosahedronGeometry(1,0),pos=ig.attributes.position,seen=new Set();
+ for(let i=0;i<pos.count;i++){const v=new THREE.Vector3().fromBufferAttribute(pos,i).normalize(),key=v.toArray().map(x=>x.toFixed(2)).join();if(seen.has(key))continue;seen.add(key);
+  const c=new THREE.Mesh(cg,sm);c.position.copy(v).multiplyScalar(r);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v);inner.add(c)}
+ const dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz)||1,stop=Math.max(0,len-r-1.4);
+ grp.position.set(p[0],r,p[2]);grp.rotation.y=-Math.atan2(dz,dx);T.scene.add(grp);
+ T.fx.push({m:grp,k:'ball',inner,g,vis:g?g.visible:false,sx:p[0],sz:p[2],ux:dx/len,uz:dz/len,stop,r,t:0,life:.95,last:0});
+}
 function ev(e){if(B&&B.party&&P&&P.role==='host')EV.push(e);playEv(e)}
 
 /* ---------- titan hell: meteors and lava ---------- */
@@ -1750,6 +1779,11 @@ function loop3D(now){
  if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.y+=(Math.random()-.5)*T.shake*.6;T.shake*=.92}
  T.sun.position.set(P0.x-12,24,P0.z+14);T.sun.target.position.set(P0.x,0,P0.z);T.pl.position.set(P0.x,3,P0.z-8);
  T.fx=T.fx.filter(f=>{f.t+=dt;
+  if(f.k==='ball'){const k=f.t/f.life;let d=k<.12?0:k<.4?(k-.12)/.28*f.stop:k<.58?Math.max(0,f.stop-(k-.4)/.18*f.r*1.2):Math.max(0,1-(k-.58)/.34)*Math.max(0,f.stop-f.r*1.2);
+   const y=f.r*(k<.12?.45+k/.12*.55:k>.92?1-(k-.92)/.08*.55:1)+(k>.4&&k<.58?Math.sin((k-.4)/.18*Math.PI)*f.r*.8:0);
+   f.m.position.set(f.sx+f.ux*d,y,f.sz+f.uz*d);f.m.scale.setScalar(k<.12?.45+k/.12*.55:k>.92?1-(k-.92)/.08*.55:1);f.inner.rotation.z-=(d-f.last)/f.r;f.last=d;
+   if(k>.4&&!f.hit){f.hit=1;T.shake=Math.max(T.shake,.6)}
+   if(f.g){f.g.visible=false;if(f.t+dt>f.life)f.g.visible=f.vis}}
   if(f.k==='spike'){if(f.t>0)f.m.scale.y=f.t<.25?Math.max(.01,f.t/.25):f.t>f.life-.3?Math.max(.01,(f.life-f.t)/.3):1;f.m.position.y=f.m.scale.y*1.2}
   if(f.k==='rock'&&f.m.position.y>.7){f.vy-=28*dt;f.m.position.y+=f.vy*dt;f.m.rotation.x+=dt*4;f.m.rotation.z+=dt*3;if(f.m.position.y<=.7){f.m.position.y=.7;T.shake=Math.max(T.shake,.6)}}
   if(f.k==='pt'){f.vy-=18*dt;f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt;if(f.m.position.y<.04){f.m.position.y=.04;f.vx*=.2;f.vz*=.2;f.vy=0;f.m.scale.y=.25}}
