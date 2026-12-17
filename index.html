@@ -71,6 +71,11 @@ body.noscroll{overflow:hidden}
 .hhud{position:absolute;top:10px;left:10px;z-index:5;background:rgba(22,13,10,.84);border:2px solid var(--line);border-radius:14px;padding:8px 12px;width:min(260px,55%);font-size:14px;font-weight:800}
 .hrow{display:grid;grid-template-columns:3.8em minmax(0,1fr);gap:6px;align-items:center;margin-bottom:4px}.hrow .bar{margin:0;height:10px}
 .hstat{color:var(--gold)}.harrow small{color:#7fd4ff;font-size:13px;font-weight:800}
+.dpool{position:absolute;z-index:5;pointer-events:none;border-radius:50%}
+.dpool.water{background:radial-gradient(ellipse at 50% 45%,#bfe8ff 0 12%,#3a9ae8 30%,#1a5ab0 70%,rgba(20,60,140,.0) 100%);box-shadow:0 0 0 3px rgba(190,232,255,.5)}
+.dpool.lava{background:radial-gradient(ellipse at 50% 45%,#fff2a0 0 10%,#ffb020 30%,#ff5a10 62%,rgba(160,20,0,0) 100%);box-shadow:0 0 22px 6px rgba(255,120,20,.7)}
+.dsplash{position:absolute;z-index:8;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;pointer-events:none}
+.dsplash.water{background:#bfe8ff;box-shadow:0 0 4px #3a9ae8}.dsplash.lava{background:#ffd040;box-shadow:0 0 8px #ff5a10}
 .aball{position:absolute;z-index:6;pointer-events:none;filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}.aball svg{width:100%;height:100%;display:block}
 .hgun{color:var(--mute);font-size:13px}
 .b-fire{display:none;position:absolute;right:16px;bottom:16px;z-index:5;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a5a,var(--red) 60%,#8a1a0a);border:3px solid #ffd04a;color:#fff;font-weight:900;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 5px 0 rgba(0,0,0,.45)}
@@ -619,7 +624,7 @@ const SP={
  carno:{n:'Boğa Toslaması',k:'2 kat + sersemletir',f:(a,t)=>{const x=dealt(a,t,2);if(x)t.stun=1;return `Boynuzlarla tosladı: ${x} hasar, rakip sersemledi!`}},
  rex:{n:'Kral Kükremesi',k:'3 kat dev ısırık',f:(a,t)=>{ev(['b','ROOOAAARR!']);ev(['q']);return `Kralın ısırığı: ${dealt(a,t,3)} hasar!`}},
  giga:{n:'Dev Pençe',k:'2,6 kat + can kazanır',f:(a,t)=>{const x=dealt(a,t,2.6);return `Dev pençe: ${x} hasar ve ${heal(a,.15)} can!`}},
- spino:{n:'Su Dalışı',k:'suya dal, kaç, 2 kat vur',f:(a,t)=>{a.dodge=1;return `Suya daldı ve çıkıp ${dealt(a,t,2)} hasar verdi!`}},
+ spino:{n:'Su Dalışı',k:'gölde ya da lavda dalıp rakibin dibinden çıkar, kaçar ve 2 kat vurur',f:(a,t)=>{ev(['D',a.key,t.key,S.map]);a.dodge=1;const x=dealt(a,t,2);return S.map==='volkan'?`Lava daldı, rakibin dibinden fırlayıp ${x} hasar verdi!`:`${S.map==='kanyon'?'Vahaya':'Göle'} daldı, rakibin dibinden fırlayıp ${x} hasar verdi!`}},
  brachio:{n:'Kuyruk Kamçısı',k:'2 kat + kalkan',f:(a,t)=>{a.def=.4;return `Kuyruk kamçısı: ${dealt(a,t,2)} hasar, kalkan açıldı!`}},
  bronto:{n:'Deprem Kükremesi',k:'deprem yapar, yerden dikenler çıkar, bütün düşmanlara 3,2 kat + sersemletir',cd:4,f:(a,t,all)=>{ev(['b','AAAOOOAAOOOO!']);ev(['q']);let s=0;for(const e of (all&&all.length?all:[t])){ev(['s',e.key]);const x=dealt(a,e,3.2,1);if(x)e.stun=1;s+=x}return `Yer sarsıldı, yerin altından dikenler fırladı! Toplam ${fmt(s)} hasar!`}},
  kiyamet:{n:'Kıyamet',k:'gökten dev kayalar yağdırır, bütün düşmanlara 4,5 kat',cd:4,f:(a,t,all)=>{ev(['b','KIYAMET!']);ev(['q']);let s=0;for(const e of (all&&all.length?all:[t])){ev(['r',e.key]);s+=dealt(a,e,4.5,1)}return `Gökten dev kayalar yağdı! Toplam ${fmt(s)} hasar!`}}
@@ -796,16 +801,17 @@ function rocks(s){if(is3D()){fx3D('rocks',s);return}
 function sideFor(k){if(!B||!B.party||!P)return k;if(k===P.myKey)return 'me';if(k[0]==='F')return 'foe'+(+k.slice(1)||0);if(k==='H'||k==='G')return P.kind==='rakip'?'foe0':'ally';return null}
 function playEv(e){const k=e[0],s=(k==='b'||k==='q')?null:sideFor(String(e[1]));
  if(k==='O'){ballRoll(s,sideFor(String(e[2])));return}
+ if(k==='D'){dive(s,sideFor(String(e[2])),String(e[3]||''));return}
  if(k==='l'){if((BALL[s]||0)>performance.now())return;lunge(s,e[2]?sideFor(String(e[2])):null)}else if(k==='t')float(s,String(e[2]).slice(0,12));
- else if(k==='h'){const go=()=>{float(s,'-'+fmt(+e[2]||0));hitAnim(s);burst(s);sfx('bite')};if(performance.now()-lastRun<80)setTimeout(go,performance.now()-ballT<80?380:is3D()?200:250);else go()}
+ else if(k==='h'){const go=()=>{float(s,'-'+fmt(+e[2]||0));hitAnim(s);burst(s);sfx('bite')};if(performance.now()-lastRun<80)setTimeout(go,performance.now()-ballT<80?hitDl:is3D()?200:250);else go()}
  else if(k==='b'){const t=String(e[1]).slice(0,40);banner(t);sfx(/TUU/.test(t)?'horn':/ROO|AAAO|KIYAMET|ÖFKE/.test(t)?'roar':'power')}
  else if(k==='q'){quake();sfx('quake')}else if(k==='s'){spikes(s)}else if(k==='r'){rocks(s);sfx('rocks')}
  else if(k==='T'){banner('TİTAN KIYAMET!');quake();sfx('roar');hellOn();renderBattle()}else if(k==='M'){meteors(s);sfx('rocks')}else if(k==='W'){lavaWave(s);sfx('quake')}}
 /* Ankylosaurus curls into an armoured ball and rolls into the target */
-const BALL={};let ballT=0;
+const BALL={};let ballT=0,hitDl=380;
 const BALLSVG=(()=>{let st='';for(let r=0;r<4;r++)for(let i=0;i<8;i++){const a=i/8*Math.PI*2+r*.4,R=14+r*9;st+=`<path d="M${(50+Math.cos(a)*R).toFixed(1)} ${(50+Math.sin(a)*R).toFixed(1)} l4 -10 l4 10z" fill="#e8dcc0" stroke="#5a4628" stroke-width="1.5" transform="rotate(${(a*57.3+90).toFixed(0)} ${(50+Math.cos(a)*R).toFixed(1)} ${(50+Math.sin(a)*R).toFixed(1)})"/>`}
  return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#8a7448" stroke="#3a2a14" stroke-width="3"/><path d="M14 40 Q50 22 86 40 M10 58 Q50 44 90 58 M16 76 Q50 66 84 76" stroke="#5d4c2c" stroke-width="3" fill="none"/>${st}<circle cx="34" cy="30" r="9" fill="#d8c79a" opacity=".35"/><circle cx="74" cy="72" r="9" fill="#5a4628" stroke="#3a2a14" stroke-width="2"/></svg>`})();
-function ballRoll(s,ts){if(!s||!ts)return;BALL[s]=performance.now()+950;lastRun=ballT=performance.now();sfx('rocks');
+function ballRoll(s,ts){if(!s||!ts)return;BALL[s]=performance.now()+950;lastRun=ballT=performance.now();hitDl=380;sfx('rocks');
  if(is3D()&&arena.classList.contains('m3d')){ball3D(s,ts);return}
  const el=elFor(s),te=elFor(ts);if(!el||!te||el.hidden)return;
  const ar=arena.getBoundingClientRect(),a=el.getBoundingClientRect(),b=te.getBoundingClientRect(),size=Math.max(50,Math.min(150,a.height*.62));
@@ -816,6 +822,35 @@ function ballRoll(s,ts){if(!s||!ts)return;BALL[s]=performance.now()+950;lastRun=
   {transform:`translate(${dx}px,${dy}px) rotate(${turn}deg)`,offset:.4},{transform:`translate(${dx-dir*size*.25}px,${dy-size*.35}px) rotate(${turn-dir*60}deg)`,offset:.5},
   {transform:`translate(${dx-dir*size*.4}px,${dy}px) rotate(${turn-dir*90}deg)`,offset:.58},{transform:'translate(0,0) rotate(0deg) scale(1)',offset:.92},{transform:'translate(0,0) rotate(0deg) scale(.45)',offset:1}],{duration:950,easing:'ease-in-out'});
  const done=()=>{d.remove();el.style.visibility=''};an.onfinish=done;setTimeout(done,1100);
+}
+/* Spinosaurus dives into a lake (or lava on the volcano) and bursts up under the enemy */
+function poolDiv(x,y,w,lava,dur,keys){const d=document.createElement('div');d.className='dpool '+(lava?'lava':'water');d.style.cssText=`left:${x-w/2}px;top:${y-w*.13}px;width:${w}px;height:${w*.26}px`;arena.appendChild(d);
+ d.animate(keys,{duration:dur,fill:'both'});setTimeout(()=>d.remove(),dur+80);return d}
+function splash2(x,y,lava,n){for(let i=0;i<n;i++){const p=document.createElement('i');p.className='dsplash '+(lava?'lava':'water');p.style.left=x+'px';p.style.top=y+'px';arena.appendChild(p);
+ const a=-Math.PI*(.15+Math.random()*.7),v=40+Math.random()*70;p.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v}px) scale(.8)`,opacity:1,offset:.5},{transform:`translate(${Math.cos(a)*v*1.4}px,${Math.sin(a)*v*.2+30}px) scale(.4)`,opacity:0}],{duration:650,easing:'ease-out'});setTimeout(()=>p.remove(),700)}}
+function dive(s,ts,map){if(!s||!ts)return;const lava=map==='volkan',D=1400;BALL[s]=performance.now()+D;lastRun=ballT=performance.now();hitDl=800;sfx('bite');setTimeout(()=>sfx(lava?'quake':'power'),700);
+ if(is3D()&&arena.classList.contains('m3d')){dive3D(s,ts,lava,D/1000);return}
+ const el=elFor(s),te=elFor(ts);if(!el||!te||el.hidden)return;
+ const ar=arena.getBoundingClientRect(),a=el.getBoundingClientRect(),b=te.getBoundingClientRect(),dir=b.left+b.width/2>a.left+a.width/2?1:-1;
+ const dx=(b.left+b.width/2)-(a.left+a.width/2)-dir*b.width*.45,dy=b.bottom-a.bottom,ax=a.left+a.width/2-ar.left,ay=a.bottom-ar.top-a.height*.05;
+ const cl=el.cloneNode(true);cl.removeAttribute('id');cl.classList.remove('running');cl.style.cssText=`position:absolute;left:${a.left-ar.left}px;top:${a.top-ar.top}px;width:${a.width}px;height:${a.height}px;right:auto;bottom:auto;margin:0;z-index:6;pointer-events:none;transition:none;visibility:visible`;arena.appendChild(cl);el.style.visibility='hidden';
+ const T0='translate(0px,0px)',down=(x,y)=>`translate(${x}px,${y+a.height*.75}px)`,up=(x,y)=>`translate(${x}px,${y}px)`,CL0='inset(0% 0% 0% 0%)',CLd='inset(0% 0% 75% 0%)';
+ cl.animate([{transform:T0,clipPath:CL0,offset:0},{transform:'translate(0px,6px)',clipPath:CL0,offset:.1},{transform:down(0,0),clipPath:CLd,offset:.3},{transform:down(dx,dy),clipPath:CLd,offset:.5},
+  {transform:`translate(${dx}px,${dy-a.height*.25}px) rotate(${-dir*8}deg)`,clipPath:CL0,offset:.62},{transform:up(dx+dir*a.width*.08,dy),clipPath:CL0,offset:.72},{transform:up(dx,dy),clipPath:CL0,offset:.8},
+  {transform:down(dx,dy),clipPath:CLd,offset:.88},{transform:down(0,0),clipPath:CLd,offset:.9},{transform:T0,clipPath:CL0,offset:1}],{duration:D,easing:'ease-in-out',fill:'both'});
+ const w=a.width*.85,show=[{transform:'scale(0)',opacity:0},{transform:'scale(1)',opacity:1,offset:.15},{transform:'scale(1)',opacity:1,offset:.8},{transform:'scale(0)',opacity:0}];
+ poolDiv(ax,ay,w,lava,D*.42,show);setTimeout(()=>{poolDiv(ax+dx,ay+dy,w,lava,D*.5,show)},D*.38);setTimeout(()=>{poolDiv(ax,ay,w,lava,D*.22,show)},D*.84);
+ setTimeout(()=>splash2(ax,ay-10,lava,10),D*.2);setTimeout(()=>splash2(ax+dx,ay+dy-10,lava,16),D*.56);
+ const done=()=>{cl.remove();el.style.visibility=''};setTimeout(done,D+60);
+}
+function dive3D(s,ts,lava,life){const p=posOf(s),q=posOf(ts);if(!p||!q)return;
+ const g=s==='me'?T.self:s==='ally'?(T.pa&&T.pa.g):((T.pf||[])[+String(s).slice(3)]||{}).g,sc=g?(g.userData.s||1):1,hh=g?g.userData.hh:2;
+ const dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,stop=Math.max(0,len-(g?g.userData.reach*.6:2)-1);
+ const mk=(x,z)=>{const m=new THREE.Group(),r=2.2*sc;const a=new THREE.Mesh(new THREE.CircleGeometry(r,28),new THREE.MeshBasicMaterial({color:lava?0xff5a10:0x1e6ad0,transparent:true,opacity:.95}));a.rotation.x=-Math.PI/2;m.add(a);
+  const b=new THREE.Mesh(new THREE.RingGeometry(r*.55,r*.75,28),new THREE.MeshBasicMaterial({color:lava?0xffd040:0x8ad0ff,transparent:true,opacity:.8}));b.rotation.x=-Math.PI/2;b.position.y=.02;m.add(b);m.userData.ring=b;
+  m.position.set(x,.06,z);m.scale.setScalar(.01);T.scene.add(m);return m};
+ const p1=mk(p[0],p[2]),p2=mk(p[0]+ux*stop,p[2]+uz*stop);
+ T.fx.push({k:'dive',g,vis:g?g.visible:false,p1,p2,sx:p[0],sz:p[2],ex:p[0]+ux*stop,ez:p[2]+uz*stop,yaw:-Math.atan2(dz,dx),depth:hh*1.25,lava,t:0,life});
 }
 function ball3D(s,ts){const p=posOf(s),q=posOf(ts);if(!p||!q)return;
  const g=s==='me'?T.self:s==='ally'?(T.pa&&T.pa.g):((T.pf||[])[+String(s).slice(3)]||{}).g,sc=g?(g.userData.s||1):1,r=1.15*sc;
@@ -1825,6 +1860,13 @@ function loop3D(now){
  if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.y+=(Math.random()-.5)*T.shake*.6;T.shake*=.92}
  T.sun.position.set(P0.x-12,24,P0.z+14);T.sun.target.position.set(P0.x,0,P0.z);T.pl.position.set(P0.x,3,P0.z-8);
  T.fx=T.fx.filter(f=>{f.t+=dt;
+  if(f.k==='dive'){const k=f.t/f.life,g=f.g,ps=(m,a,b)=>m.scale.setScalar(Math.max(.01,k<a||k>b?0:Math.min(1,(k-a)/.06,(b-k)/.06)));
+   ps(f.p1,.02,.4);ps(f.p2,.36,.9);if(k>.86)ps(f.p1,.86,1);f.p1.userData.ring.rotation.z+=dt*2;f.p2.userData.ring.rotation.z-=dt*2;
+   if(k>.5&&!f.sp){f.sp=1;T.shake=Math.max(T.shake,.6)}
+   if(g){let x=f.sx,z=f.sz,y=0;if(k<.1)y=0;else if(k<.3)y=-(k-.1)/.2*f.depth;else if(k<.5){x=f.ex;z=f.ez;y=-f.depth}else if(k<.62){x=f.ex;z=f.ez;y=-f.depth+(k-.5)/.12*f.depth*1.2}else if(k<.8){x=f.ex;z=f.ez;y=Math.max(0,f.depth*.2*(1-(k-.62)/.06))}else if(k<.88){x=f.ex;z=f.ez;y=-(k-.8)/.08*f.depth}else if(k<.9){y=-f.depth}else y=-f.depth*(1-(k-.9)/.1);
+    g.visible=f.vis;g.position.set(x,y,z);g.rotation.y=f.yaw;if(g.userData.jaw)g.userData.jaw.rotation.z=k>.55&&k<.8?-.7:0;
+    if(f.t+dt>f.life){g.position.y=0;g.visible=f.vis;T.scene.remove(f.p1,f.p2)}}
+   else if(f.t+dt>f.life)T.scene.remove(f.p1,f.p2)}
   if(f.k==='ball'){const k=f.t/f.life;let d=k<.12?0:k<.4?(k-.12)/.28*f.stop:k<.58?Math.max(0,f.stop-(k-.4)/.18*f.r*1.2):Math.max(0,1-(k-.58)/.34)*Math.max(0,f.stop-f.r*1.2);
    const y=f.r*(k<.12?.45+k/.12*.55:k>.92?1-(k-.92)/.08*.55:1)+(k>.4&&k<.58?Math.sin((k-.4)/.18*Math.PI)*f.r*.8:0);
    f.m.position.set(f.sx+f.ux*d,y,f.sz+f.uz*d);f.m.scale.setScalar(k<.12?.45+k/.12*.55:k>.92?1-(k-.92)/.08*.55:1);f.inner.rotation.z-=(d-f.last)/f.r;f.last=d;
@@ -2471,7 +2513,7 @@ const GTIP={compy:'Hızlıdır ama canı azdır. Özel gücünü her fırsatta k
  carno:'Toslama sersemletir. Sersem rakibe arka arkaya saldır.',
  rex:'Kral Kükremesi 3 kat dev ısırıktır. Rex\'in en büyük silahı budur.',
  giga:'Dev Pençe hem vurur hem can verir. Canın azalınca kullan.',
- spino:'Su Dalışı ile kaçıp 2 kat vurursun. Rakip özel gücünü kullanacakken dal.',
+ spino:'Su Dalışı ile yere dalıp rakibin dibinden çıkarsın: Volkan Adası\'nda lava, Orman Vadisi\'nde göle, Çöl Kanyonu\'nda vahaya dalar. Rakip özel gücünü kullanacakken dal.',
  brachio:'Kuyruk Kamçısı kalkan da açar, sıradaki darbe az acıtır.',
  bronto:'Deprem Kükremesi bütün düşmanlara vurur ve sersemletir. Çok düşman varken kullan.',
  kiyamet:'Gizli boss. Kıyamet bütün düşmanlara kaya yağdırır. Canı azalınca ya da T tuşuyla Titan olur.'};
