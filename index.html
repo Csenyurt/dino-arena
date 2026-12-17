@@ -226,6 +226,24 @@ body.noscroll{overflow:hidden}
 .lobby .lbl{margin:4px 0 6px;font-weight:900;color:var(--mute)}
 .b-3d{background:linear-gradient(90deg,#4fd1ff,#a46bff);color:#120a2a}
 .b-adm{background:var(--panel2);border:2px solid var(--line)}
+.b-guide{background:linear-gradient(180deg,#5fbf3f,#2f7a22);color:#fff;border-color:#a8f08a}
+.pill.gd{background:#2f7a22;color:#fff}
+.gbox{max-width:900px;margin:0 auto}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.ghead h2{text-align:left!important;margin:0!important}.ghead .btn{width:auto}
+.gtabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.gtabs button{font:900 16px Nunito,sans-serif;padding:10px 16px;border-radius:999px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.gtabs button[aria-pressed=true]{background:var(--lava2);color:#2a1200;border-color:#ffd04a}
+.gsec{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.gcard{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left}
+.gcard h3{font:400 22px/1.1 "Lilita One",sans-serif;color:var(--gold);margin:0 0 6px}
+.gcard p,.gcard li{color:var(--ink);font-size:16px;line-height:1.45;margin:0;text-align:left}
+.gcard ul{margin:0;padding-left:20px}.gcard li{margin:3px 0}
+.gcard kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:7px;background:#2a1810;border:2px solid var(--line);border-bottom-width:4px;font:900 14px Nunito,sans-serif;color:var(--gold);text-align:center}
+.gtip{background:#1f3a14;border-color:#5fbf3f}.gtip h3{color:#a8f08a}
+.gsec.gds{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}.gcard h3{overflow-wrap:anywhere}
+.gdino{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center}
+.gdino .art svg{width:100%;height:auto}
+.gdino b{color:var(--lava2)}.gdino .pr{color:var(--mute);font-size:14px}
 .box{max-width:460px;margin:30px auto;background:var(--panel);border:3px solid var(--line);border-radius:20px;padding:20px;text-align:center}
 .box.wide{max-width:600px}
 .box input{font:inherit;font-size:18px;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#120806;color:var(--ink);margin:6px 0 10px}
@@ -248,7 +266,7 @@ body.noscroll{overflow:hidden}
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="tl"><h1>Dino Arena</h1><button class="pill" id="toLobby">Lobi</button><button class="pill party" id="topParty">Parti</button><button class="pill" id="sndBtn">Ses: Açık</button><button class="pill" id="setBtn">Ayarlar</button></div>
+    <div class="tl"><h1>Dino Arena</h1><button class="pill" id="toLobby">Lobi</button><button class="pill party" id="topParty">Parti</button><button class="pill" id="sndBtn">Ses: Açık</button><button class="pill" id="setBtn">Ayarlar</button><button class="pill gd" id="guideBtn">Rehber</button></div>
     <div class="score" title="Kemik puanın">
       <svg viewBox="0 0 44 22" id="boneTop"></svg>
       <div><b id="pts">0</b><small>kemik puanı</small></div>
@@ -350,6 +368,7 @@ body.noscroll{overflow:hidden}
       <button class="btn b-party" id="openParty">Parti</button>
       <button class="btn b-adm" id="openAdmin">Admin Paneli</button>
       <button class="btn b-adm" id="openSet">Ayarlar</button>
+      <button class="btn b-guide" id="openGuide" style="grid-column:1/-1">Rehber<small>oyunu öğren, taktikleri keşfet</small></button>
       <button class="btn b-human" id="openHuman" style="grid-column:1/-1">İnsan Modu<small>arabayla dinozorlardan kaç</small></button>
     </div>
   </div>
@@ -387,6 +406,13 @@ body.noscroll{overflow:hidden}
   </div>
 </div>
 
+<div class="overlay" id="guide" hidden>
+  <div class="gbox">
+    <div class="ghead"><h2>Dino Arena Rehberi</h2><button class="btn b-adm" id="guideClose">Kapat</button></div>
+    <div class="gtabs" id="gTabs"></div>
+    <div id="gBody"></div>
+  </div>
+</div>
 <div class="overlay" id="settings" hidden>
   <div class="box">
     <h2>Ayarlar</h2>
@@ -2094,6 +2120,62 @@ $('hshopGrid').addEventListener('click',e=>{
  cv.addEventListener('pointerdown',()=>{if(H)H.fire=true});cv.addEventListener('pointerup',off);cv.addEventListener('pointercancel',off);
  document.addEventListener('keyup',e=>{if(H&&(e.key===' '||e.key.toLowerCase()==='f'))H.fire=false});}
 
+/* ---------- rehber ---------- */
+const GTIP={compy:'Hızlıdır ama canı azdır. Özel gücünü her fırsatta kullan, 3 ısırık rakibi çabuk eritir.',
+ micro:'Süzülünce sıradaki saldırıdan kaçarsın. Rakip güçlü vuracakken özel gücü bas.',
+ galli:'Canın azalınca özel gücü kullan: hem kaçarsın hem can kazanırsın.',
+ raptor:'Orak Pençe çok sert vurur. Rakibin canı azken bitirici olarak sakla.',
+ para:'Trompet rakibi sersemletir, rakip bir tur hiçbir şey yapamaz. O turda bol bol saldır.',
+ stego:'Diken Kuyruk sonrası rakip sana vurursa hasarın yarısı ona geri döner.',
+ anky:'Zırh Topu ile yuvarlan: 2 kat hasar ve sersemletme. Sonra rahatça saldır.',
+ trike:'Boynuz Hücumu 2,5 kat vurur. Güçlü ve dayanıklıdır, ön safta savaş.',
+ allo:'Pusu rakibi 3 tur kanatır. Erken kullan ki kanama uzun sürsün.',
+ carno:'Toslama sersemletir. Sersem rakibe arka arkaya saldır.',
+ rex:'Kral Kükremesi 3 kat dev ısırıktır. Rex\'in en büyük silahı budur.',
+ giga:'Dev Pençe hem vurur hem can verir. Canın azalınca kullan.',
+ spino:'Su Dalışı ile kaçıp 2 kat vurursun. Rakip özel gücünü kullanacakken dal.',
+ brachio:'Kuyruk Kamçısı kalkan da açar, sıradaki darbe az acıtır.',
+ bronto:'Deprem Kükremesi bütün düşmanlara vurur ve sersemletir. Çok düşman varken kullan.',
+ kiyamet:'Gizli boss. Kıyamet bütün düşmanlara kaya yağdırır. Canı azalınca ya da T tuşuyla Titan olur.'};
+const GUIDE=[
+ ['Başlangıç',()=>`<div class="gsec">
+  <div class="gcard"><h3>Amaç</h3><p>Dinozorunla savaş, kazan, <b>kemik</b> topla. Kemiklerle dükkândan daha güçlü dinozorlar al. En güçlüsü Brontosaurus (50.000 kemik)!</p></div>
+  <div class="gcard"><h3>Kemik nasıl kazanılır?</h3><ul><li>Her turda 5 ya da 8 kemik</li><li>Savaşı kazanınca büyük ödül</li><li>Zor botlar daha çok kemik verir</li><li>İnsan Modu'nda yoldaki kemikler</li></ul></div>
+  <div class="gcard"><h3>Lobi</h3><ul><li><b>Oyna (2D)</b> yandan bakışlı savaş</li><li><b>3D Oyna</b> haritada gez, dinozor bul</li><li><b>Parti</b> arkadaşınla oyna</li><li><b>İnsan Modu</b> arabayla parktan kaç</li></ul></div>
+  <div class="gcard"><h3>Harita ve zorluk</h3><p>Lobide haritayı ve bot zorluğunu seç. Kolay botlar az, Çok Zor botlar çok kemik verir ama daha sert vururlar.</p></div>
+  <div class="gcard gtip"><h3>İlk ipucu</h3><p>Önce kolay botlarla kemik biriktir, Velociraptor (800) al. Sonra zorluğu yavaş yavaş artır.</p></div></div>`],
+ ['Savaş',()=>`<div class="gsec">
+  <div class="gcard"><h3>Üç düğme</h3><ul><li><b>Saldır</b> <kbd>A</kbd> normal ısırık</li><li><b>Savun</b> <kbd>S</kbd> sıradaki darbe yarıya iner ve biraz can kazanırsın</li><li><b>Özel güç</b> <kbd>E</kbd> dinozoruna özel süper hamle</li></ul></div>
+  <div class="gcard"><h3>Özel güç bekler</h3><p>Özel gücü kullanınca birkaç tur beklemen gerekir. O yüzden en doğru anda kullan.</p></div>
+  <div class="gcard"><h3>Durumlar</h3><ul><li><b>Sersem</b>: bir tur hiçbir şey yapamaz</li><li><b>Kaçtı</b>: saldırı ıskalar</li><li><b>Kanama</b>: her tur can kaybeder</li><li><b>Yansıtma</b>: vuran da yaralanır</li></ul></div>
+  <div class="gcard"><h3>Birden çok düşman</h3><p>Karşına 2-3 dinozor çıkabilir. Hedefi <kbd>Q</kbd> ya da <kbd>Tab</kbd> ile değiştir, ya da düşmanın kartına dokun. Ayarlar'dan "sadece 1 düşman" da seçebilirsin.</p></div></div>`],
+ ['Taktikler',()=>`<div class="gsec">
+  <div class="gcard gtip"><h3>1. Önce zayıfı bitir</h3><p>Çok düşman varsa önce canı en az olanı hedefle. Düşman sayısı azalınca sana gelen hasar da azalır.</p></div>
+  <div class="gcard gtip"><h3>2. Sersem anını kaçırma</h3><p>Rakip sersemleyince savunmaya gerek yok, hep saldır.</p></div>
+  <div class="gcard gtip"><h3>3. Canın azalınca savun</h3><p>Canın yarının altına inince bir tur savun: hem can kazanırsın hem darbe yarıya iner.</p></div>
+  <div class="gcard gtip"><h3>4. Özel gücü boşa harcama</h3><p>Rakibin canı çok azsa normal saldırı yeter. Özel gücü güçlü anlar için sakla.</p></div>
+  <div class="gcard gtip"><h3>5. Kaçış güçleri</h3><p>Microraptor, Gallimimus ve Spinosaurus kaçabilir. Rakip büyük bir hamle yapacakken kullan.</p></div>
+  <div class="gcard gtip"><h3>6. Güçlü dinozor seç</h3><p>Dükkânda her dinozorun canı ve gücü yazar. Kemiğin yetince bir üst dinozora geç.</p></div></div>`],
+ ['Dinozorlar',()=>`<div class="gsec gds">${DINOS.map(d=>`<div class="gcard gdino"><div class="art">${dino(d,false)}</div><div><h3>${d.name}</h3><p class="pr">Can ${fmt(d.hp)} · Güç ${d.atk} · ${d.secret?'Admin Paneli ile':d.price?fmt(d.price)+' kemik':'Ücretsiz'}</p><p><b>${SP[d.id].n}:</b> ${SP[d.id].k}</p><p style="margin-top:4px">${GTIP[d.id]||''}</p></div></div>`).join('')}</div>`],
+ ['3D ve Titan',()=>`<div class="gsec">
+  <div class="gcard"><h3>3D'de gezmek</h3><ul><li>Yürü: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ya da oklar (Ayarlar'dan joystick)</li><li>Koş: <kbd>Shift</kbd>, tekrar bas yürü</li><li>Bak: fareyle ya da parmakla sürükle</li><li>Gözünden / arkadan gör: <kbd>V</kbd></li><li>Yakındaki dinozorla savaş: <kbd>F</kbd></li></ul></div>
+  <div class="gcard"><h3>Seni kovalayan dinozor</h3><p>Ekranda "seni kovalıyor" yazarsa ya koşarak kaç ya da dur ve savaş.</p></div>
+  <div class="gcard"><h3>Kıyamet Rex</h3><p>Admin Paneli'nden açılan gizli boss. Gücünü savaşta ayarlayabilirsin. Ona karşı 10 dinozor birden savaşır.</p></div>
+  <div class="gcard"><h3>Titan</h3><p>Kıyamet Rex'in canı azalınca ya da <kbd>T</kbd>'ye basınca Titan olur. <kbd>1</kbd> Meteor Yağmuru, <kbd>2</kbd> Lav Tsunamisi, <kbd>3</kbd> Titan Kükremesi. Harita cehenneme döner!</p></div></div>`],
+ ['İnsan Modu',()=>`<div class="gsec">
+  <div class="gcard"><h3>Görev</h3><p>Dinozor Parkı'ndan arabayla kaç. Helikopter <b>4 dakika</b> sonra iner, sonra piste git. Sarı ok pisti gösterir.</p></div>
+  <div class="gcard"><h3>Tuşlar</h3><ul><li>Sür: oklar ya da <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></li><li>Turbo: <kbd>Shift</kbd></li><li>Ateş: <kbd>Space</kbd>, <kbd>F</kbd> ya da kırmızı düğme (basılı tut)</li></ul></div>
+  <div class="gcard"><h3>Yıldızlar</h3><p>Dinozorlara ateş ettikçe yıldız kazanırsın, bir dinozoru bayıltırsan +10. Yıldızlarla dükkândan silah ve araba al.</p></div>
+  <div class="gcard gtip"><h3>Taktik</h3><ul><li>Gece dinozorlar seni daha uzaktan görür</li><li>Binalara çarpma, araba hasar alır</li><li>Kamyon çok sağlamdır, Spor Araba çok hızlıdır</li><li>Roketatar binaları da yıkar</li></ul></div></div>`],
+ ['Parti',()=>`<div class="gsec">
+  <div class="gcard"><h3>Arkadaşınla oyna</h3><ul><li>Parti'ye bas, kodun çıkar</li><li>Arkadaşın aynı oyunu açıp kodu girer</li><li>2D ya da 3D seç</li></ul></div>
+  <div class="gcard"><h3>Dost mu rakip mi?</h3><p><b>Dost</b> olursanız birlikte botlara karşı savaşırsınız. <b>Rakip</b> olursanız birbirinizle kapışırsınız.</p></div>
+  <div class="gcard"><h3>3D partide</h3><p>Haritada birlikte gezersiniz. Biri bir dinozorla savaşmak isterse diğerine sorulur, onaylarsa birlikte savaşırsınız. Arkadaşının yanına gidip <kbd>F</kbd> ile düello isteyebilirsin.</p></div></div>`]];
+let gTab=0;
+function renderGuide(){$('gTabs').innerHTML=GUIDE.map((g,i)=>`<button data-gt="${i}" aria-pressed="${i===gTab}">${g[0]}</button>`).join('');$('gBody').innerHTML=GUIDE[gTab][1]()}
+function openGuide(){$('guide').hidden=false;renderGuide()}
+$('gTabs').addEventListener('click',e=>{const b=e.target.closest('[data-gt]');if(!b)return;gTab=+b.dataset.gt;renderGuide();$('guide').scrollTop=0});
+$('guideBtn').onclick=openGuide;$('openGuide').onclick=openGuide;$('guideClose').onclick=()=>{$('guide').hidden=true};
 /* ---------- boot ---------- */
 function start(data){
  if(data&&data.S)S=Object.assign(S,data.S);else{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.started)S=Object.assign(S,v)}catch(e){}}
