@@ -70,7 +70,8 @@ body.noscroll{overflow:hidden}
 .b-run[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a1a00}
 .hhud{position:absolute;top:10px;left:10px;z-index:5;background:rgba(22,13,10,.84);border:2px solid var(--line);border-radius:14px;padding:8px 12px;width:min(260px,55%);font-size:14px;font-weight:800}
 .hrow{display:grid;grid-template-columns:3.8em minmax(0,1fr);gap:6px;align-items:center;margin-bottom:4px}.hrow .bar{margin:0;height:10px}
-.hstat{color:var(--gold)}.hgun{color:var(--mute);font-size:13px}
+.hstat{color:var(--gold)}.harrow small{color:#7fd4ff;font-size:13px;font-weight:800}
+.hgun{color:var(--mute);font-size:13px}
 .b-fire{display:none;position:absolute;right:16px;bottom:16px;z-index:5;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a5a,var(--red) 60%,#8a1a0a);border:3px solid #ffd04a;color:#fff;font-weight:900;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 5px 0 rgba(0,0,0,.45)}
 .b-fire small{display:block;font-size:11px;opacity:.85}.b-fire:active{transform:scale(.94)}
 .hmode .b-fire{display:block}
@@ -290,7 +291,7 @@ body.noscroll{overflow:hidden}
         <div class="hrow"><span>Turbo</span><div class="bar"><i id="hTb" style="background:#4fd1ff"></i></div></div>
         <div class="hstat"><b id="hTime">0:00</b> · <b id="hBones">0</b> kemik · <b id="hStars">0</b> yıldız · <span id="hTod">Gündüz</span></div>
         <div class="hgun" id="hGun"></div>
-        <div class="harrow"><svg viewBox="0 0 40 40" id="hArr"><path d="M36 20 L10 32 L16 20 L10 8Z" fill="#ffd04a" stroke="#2a1a00" stroke-width="2"/></svg><span>Çıkış <b id="hDist">0</b> m</span></div>
+        <div class="harrow"><svg viewBox="0 0 40 40" id="hArr"><path d="M36 20 L10 32 L16 20 L10 8Z" fill="#ffd04a" stroke="#2a1a00" stroke-width="2"/></svg><span>Çıkış <b id="hDist">0</b> m<br><small id="hHeli">Helikopter 4:00</small></span></div>
       </div>
       <div class="hwarn" id="hWarn" hidden></div>
       <div class="hurt" id="hurt"></div>
@@ -1840,7 +1841,7 @@ function buildHuman(){
  const s1=nameSprite('DİNO PARK');s1.scale.set(10,2.5,1);s1.position.set(-100,15.5,-120);C.add(s1);
  const pd=H.pad;put(new THREE.CylinderGeometry(12,12,.3,32),SM(0x9a9a9a),pd.x,.15,pd.z);
  const hm=new THREE.MeshBasicMaterial({color:0xffffff});put(BG,hm,pd.x-3,.35,pd.z,1,.1,8);put(BG,hm,pd.x+3,.35,pd.z,1,.1,8);put(BG,hm,pd.x,.35,pd.z,5,.1,1);
- const heli=new THREE.Group();heli.position.set(pd.x+4,0,pd.z+4);C.add(heli);const hc=SM(0x2a5a8a);
+ const heli=new THREE.Group();heli.position.set(pd.x+4,0,pd.z+4);C.add(heli);H.heli=heli;heli.visible=false;H.landed=false;const hc=SM(0x2a5a8a);
  put(new THREE.SphereGeometry(2.2,12,10),hc,0,2.6,0,1.4,1,1,heli);put(BG,hc,-4,2.8,0,5,.8,.8,heli);put(BG,hc,-6.4,3.6,0,.8,2,.3,heli);
  put(BG,SM(0x222222),0,.4,1.4,5,.2,.2,heli);put(BG,SM(0x222222),0,.4,-1.4,5,.2,.2,heli);
  const rot=new THREE.Group();rot.position.set(0,4.3,0);heli.add(rot);put(BG,SM(0x222222),0,0,0,13,.1,.6,rot);put(BG,SM(0x222222),0,0,0,.6,.1,13,rot);H.rotor=rot;
@@ -1974,7 +1975,13 @@ function humanLoop(dt){
  H.dist+=H.v*dt;
  H.car.position.set(H.x,0,H.z);H.car.rotation.y=-H.yaw;
  for(const w of H.wheels)w.rotation.z=-H.dist/.55;
- if(!H.over&&Math.hypot(H.x-H.pad.x,H.z-H.pad.z)<10)endHuman(true);
+ const HL=240,hh=H.heli;
+ if(H.time<HL-15){hh.visible=false}
+ else if(H.time<HL){const k=(HL-H.time)/15;hh.visible=true;hh.position.set(H.pad.x+4+k*90,k*k*70,H.pad.z+4+k*40);hh.rotation.y=-.4*k;if(!H.heliIn){H.heliIn=1;banner('HELİKOPTER GELİYOR!');sfx('horn')}}
+ else if(!H.landed){H.landed=true;hh.visible=true;hh.position.set(H.pad.x+4,0,H.pad.z+4);hh.rotation.y=0;banner('HELİKOPTER İNDİ!');sfx('horn')}
+ if(hh.visible&&!H.landed)H.rotor.rotation.y+=dt*25;
+ const hl=Math.max(0,HL-H.time);$('hHeli').textContent=H.landed?'Helikopter indi, piste git!':'Helikopter '+Math.floor(hl/60)+':'+String(Math.floor(hl%60)).padStart(2,'0');
+ if(!H.over&&H.landed&&Math.hypot(H.x-H.pad.x,H.z-H.pad.z)<10)endHuman(true);
  if(H.rotor)H.rotor.rotation.y+=dt*(H.over?20:3);
  // shooting
  H.fireT-=dt;if(H.fire&&!H.over&&H.fireT<=0){H.fireT=1/H.gun.rate;shoot()}
