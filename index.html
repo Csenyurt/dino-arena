@@ -432,6 +432,8 @@ body.noscroll{overflow:hidden}
     <div class="maps" id="setFn"><button class="chip" data-fn="mix">Karışık (1-3)</button><button class="chip" data-fn="1">Sadece 1</button></div>
     <label>Kıyamet Rex ile 10 dinozor savaşı</label>
     <div class="maps" id="setB10"><button class="chip" data-b10="1">Açık</button><button class="chip" data-b10="0">Kapalı</button></div>
+    <label>Ağaçlar (İnsan Modu)</label>
+    <div class="maps" id="setTree"><button class="chip" data-tp="0">Çarpar</button><button class="chip" data-tp="1">İçinden geç</button></div>
     <label>İnsan Modu 2D görünüm</label>
     <div class="maps" id="setH2v"><button class="chip" data-h2v="side">Yandan</button><button class="chip" data-h2v="top">Kuş bakışı</button></div>
     <label>Ses</label>
@@ -1050,6 +1052,7 @@ function renderSet(){
  $('setCtrl').querySelectorAll('[data-ctrl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ctrl===S.ctrl));
  $('setView').querySelectorAll('[data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===S.view));
  $('setFn').querySelectorAll('[data-fn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fn===(S.foeN==='1'?'1':'mix')));
+ $('setTree').querySelectorAll('[data-tp]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.tp==='1')===!!S.treePass));
  $('setH2v').querySelectorAll('[data-h2v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.h2v===(S.h2v==='top'?'top':'side')));
  $('setB10').querySelectorAll('[data-b10]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.b10==='1')===(S.boss10!==false)));
  $('setSnd').querySelectorAll('[data-ss]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.ss==='1')===SND.on));
@@ -1060,6 +1063,7 @@ $('settings').addEventListener('click',e=>{
  const c=e.target.closest('[data-ctrl]');if(c){S.ctrl=c.dataset.ctrl;save();applyCtrl()}
  const v=e.target.closest('[data-sv]');if(v&&v.dataset.sv!==S.view)toggleView();
  const fn=e.target.closest('[data-fn]');if(fn){S.foeN=fn.dataset.fn;save();renderOpts()}
+ const tp=e.target.closest('[data-tp]');if(tp){S.treePass=tp.dataset.tp==='1';save()}
  const hv=e.target.closest('[data-h2v]');if(hv){S.h2v=hv.dataset.h2v;save()}
  const t=e.target.closest('[data-b10]');if(t){S.boss10=t.dataset.b10==='1';save();syncB10()}
  const n=e.target.closest('[data-ss]');if(n&&(n.dataset.ss==='1')!==SND.on)$('sndBtn').click();
@@ -1932,6 +1936,11 @@ function buildHuman(){
  // the car
  H.car=buildCar(car0);C.add(H.car);
  H.person=buildPerson();H.person.visible=false;C.add(H.person);carBtnLabel();
+ if(HTOP){H.car.scale.setScalar(1.4);H.person.scale.setScalar(1.8);
+  const mk=new THREE.Group(),mm=new THREE.MeshBasicMaterial({color:0xffd04a,depthTest:false,transparent:true,opacity:.95,side:THREE.DoubleSide});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(3.4,4,32),mm);ring.rotation.x=-Math.PI/2;mk.add(ring);
+  const sh=new THREE.Shape();sh.moveTo(6.2,0);sh.lineTo(4.4,1.3);sh.lineTo(4.4,-1.3);sh.lineTo(6.2,0);const ar=new THREE.Mesh(new THREE.ShapeGeometry(sh),mm);ar.rotation.x=-Math.PI/2;mk.add(ar);
+  mk.traverse(o=>o.renderOrder=999);mk.position.y=.5;C.add(mk);H.mark=mk}
  // night sky
  const sv=[];for(let i=0;i<500;i++){const a=r()*Math.PI*2,e=.1+r()*1.3,R=250;sv.push(Math.cos(a)*Math.cos(e)*R,Math.sin(e)*R,Math.sin(a)*Math.cos(e)*R)}
  const sgeo=new THREE.BufferGeometry();sgeo.setAttribute('position',new THREE.Float32BufferAttribute(sv,3));H.sky=new THREE.Points(sgeo,new THREE.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));C.add(H.sky);
@@ -1963,7 +1972,7 @@ function newHDino(d,spd,r){
  const hp=d.hp*2;return {d,g,x,z,yaw:Math.random()*6,spd,big:d.sz>=1,rr:Math.max(1.6,d.sz*k*1.4),hunter:isCarn(d)&&d.id!=='para',hp,max:hp,state:'roam',t:0,tx:x,tz:z,cd:0,rest:0,ct:0,ko:0,flinch:0,bg,fg,ram:0};
 }
 function hitBld(x,z,rad){for(const b of H.blds){if(!b.alive)continue;const nx=Math.max(b.x0,Math.min(x,b.x1)),nz=Math.max(b.z0,Math.min(z,b.z1));if(Math.hypot(x-nx,z-nz)<rad)return {b,nx,nz}}return null}
-function hitTree(x,z){for(const t of H.trees)if(Math.abs(t[0]-x)<1.5&&Math.abs(t[1]-z)<1.5)return t;return null}
+function hitTree(x,z){if(S.treePass)return null;for(const t of H.trees)if(Math.abs(t[0]-x)<1.5&&Math.abs(t[1]-z)<1.5)return t;return null}
 function collapse(b,fx,fz){
  b.alive=false;H.city.remove(b.mesh);sfx('quake');const near=Math.hypot(H.x-fx,H.z-fz)<60;T.shake=Math.max(T.shake,near?.8:.25);
  const w=b.x1-b.x0,dd=b.z1-b.z0,G=T.debG||(T.debG=new THREE.BoxGeometry(1,1,1)),n=b.fence?6:14;
@@ -2091,7 +2100,7 @@ function eatStep(dt){
  if(t>4.6&&!E.done){E.done=1;endHuman(false,true)}
 }
 function topCam(dt){const E=H.eat,tx=E?(E.m.x+H.x)/2:H.x+Math.cos(H.yaw)*Math.min(10,Math.abs(H.v)*.35),tz=E?(E.m.z+H.z)/2:H.z+Math.sin(H.yaw)*Math.min(10,Math.abs(H.v)*.35),ty=E?Math.max(22,E.m.g.userData.hh*3):H.foot?22:32,k=Math.min(1,dt*3);
- H.camX+=(tx-H.camX)*k;H.camZ+=(tz-H.camZ)*k;H.camY+=(ty-H.camY)*Math.min(1,dt*2);const lim=HB+3-H.camY*.55;H.camX=Math.max(-lim,Math.min(lim,H.camX));H.camZ=Math.max(-lim*.75,Math.min(lim*.75,H.camZ));const cam=T.cam;cam.position.set(H.camX,H.camY,H.camZ);
+ H.camX+=(tx-H.camX)*k;H.camZ+=(tz-H.camZ)*k;H.camY+=(ty-H.camY)*Math.min(1,dt*2);const cam=T.cam;cam.position.set(H.camX,H.camY,H.camZ);
  if(T.shake>.01){cam.position.x+=(Math.random()-.5)*T.shake;cam.position.z+=(Math.random()-.5)*T.shake;T.shake*=.9}
  cam.lookAt(cam.position.x,0,cam.position.z-.001)}
 function eatCam(dt){
@@ -2195,6 +2204,7 @@ function humanLoop(dt){
    const x=f.m.position.x,z=f.m.position.z;if(H.dinos.some(m=>!m.ko&&Math.hypot(m.x-x,m.z-z)<m.rr+.5)||hitBld(x,z,.5)||Math.abs(x)>HB||Math.abs(z)>HB||f.t>f.life){H.city.remove(f.m);boom(x,z);return false}return true}
   if(f.t>f.life){H.city.remove(f.m);return false}return true});
  // camera
+ if(H.mark){const E=H.eat;H.mark.visible=!(E&&E.t>3.55);H.mark.position.set(H.x,.5,H.z);H.mark.rotation.y=-H.yaw;H.mark.scale.setScalar((H.foot?.7:1)*(1+Math.sin(T.t*5)*.06))}
  if(H.top)topCam(dt);else if(H.eat)eatCam(dt);else{
  const bd=H.foot?6.5:13,cy=H.foot?3.4:7.5,cx=H.x-Math.cos(H.yaw)*bd,cz=H.z-Math.sin(H.yaw)*bd,kk=Math.min(1,dt*4);H.camX+=(cx-H.camX)*kk;H.camZ+=(cz-H.camZ)*kk;H.camY+=(cy-H.camY)*kk;
  H.camX=Math.max(-HB+1,Math.min(HB-1,H.camX));H.camZ=Math.max(-HB+1,Math.min(HB-1,H.camZ));cam.position.set(H.camX,H.camY,H.camZ);
@@ -2497,7 +2507,7 @@ const GUIDE=[
   <div class="gcard"><h3>Görev</h3><p>Dinozor Parkı'ndan arabayla kaç. Helikopter <b>4 dakika</b> sonra iner, sonra piste git. Sarı ok pisti gösterir.</p></div>
   <div class="gcard"><h3>Tuşlar</h3><ul><li>Sür: oklar ya da <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></li><li>Turbo: <kbd>Shift</kbd></li><li>Ateş: <kbd>Space</kbd>, <kbd>F</kbd> ya da kırmızı düğme (basılı tut)</li><li>Arabadan in / arabaya bin: <kbd>E</kbd> ya da mavi düğme</li></ul></div>
   <div class="gcard"><h3>Yıldızlar</h3><p>Dinozorlara ateş ettikçe yıldız kazanırsın, bir dinozoru bayıltırsan +10. Yıldızlarla dükkândan silah ve araba al.</p></div>
-  <div class="gcard gtip"><h3>Taktik</h3><ul><li>Gece dinozorlar seni daha uzaktan görür</li><li>Binalara çarpma, araba hasar alır. Araba bozulursa yaya kaçarsın</li><li>Yayayken dinozor yakalarsa seni yer, dikkat!</li><li>Kamyon çok sağlamdır, Spor Araba çok hızlıdır</li><li>Roketatar binaları da yıkar</li></ul></div></div>`],
+  <div class="gcard gtip"><h3>Taktik</h3><ul><li>Gece dinozorlar seni daha uzaktan görür</li><li>Binalara çarpma, araba hasar alır. Araba bozulursa yaya kaçarsın</li><li>Ağaçlara takılıyorsan Ayarlar'dan <b>Ağaçlar: İçinden geç</b> seç</li><li>Yayayken dinozor yakalarsa seni yer, dikkat!</li><li>Kamyon çok sağlamdır, Spor Araba çok hızlıdır</li><li>Roketatar binaları da yıkar</li></ul></div></div>`],
  ['Parti',()=>`<div class="gsec">
   <div class="gcard"><h3>Arkadaşınla oyna</h3><ul><li>Parti'ye bas, kodun çıkar</li><li>Arkadaşın aynı oyunu açıp kodu girer</li><li>2D ya da 3D seç</li></ul></div>
   <div class="gcard"><h3>Dost mu rakip mi?</h3><p><b>Dost</b> olursanız birlikte botlara karşı savaşırsınız. <b>Rakip</b> olursanız birbirinizle kapışırsınız.</p></div>
