@@ -355,7 +355,11 @@ body.noscroll{overflow:hidden}
       <label for="krR">Kıyamet Rex gücü</label>
       <input type="range" id="krR" min="0" max="1000" aria-label="Kıyamet Rex gücü">
       <input type="number" id="krN" min="10" max="10000" aria-label="Güç sayısı">
-      <div class="krp"><button class="chip" data-kr="10">10</button><button class="chip" data-kr="80">80</button><button class="chip" data-kr="100">100</button><button class="chip" data-kr="1000">1.000</button><button class="chip" data-kr="10000">10.000</button><button class="chip real" id="b10" aria-pressed="true">10 dinozor: Açık</button></div>
+      <label for="khR">Kıyamet Rex canı</label>
+      <input type="range" id="khR" min="0" max="1000" aria-label="Kıyamet Rex canı">
+      <input type="number" id="khN" min="100" max="1000000" aria-label="Can sayısı">
+      <div class="krp"><button class="chip" data-kh="1000">Can 1.000</button><button class="chip" data-kh="10000">Can 10.000</button><button class="chip" data-kh="100000">Can 100.000</button><button class="chip" data-kh="1000000">Can 1.000.000</button></div>
+      <div class="krp"><button class="chip" data-kr="10">Güç 10</button><button class="chip" data-kr="80">Güç 80</button><button class="chip" data-kr="100">Güç 100</button><button class="chip" data-kr="1000">Güç 1.000</button><button class="chip" data-kr="10000">Güç 10.000</button><button class="chip real" id="b10" aria-pressed="true">10 dinozor: Açık</button></div>
     </div>
     <div class="goal" id="goal"></div>
   </section>
@@ -643,7 +647,7 @@ const cdOf=d=>SP[d.id].cd||3;
 const LOUD=['bronto','kiyamet','rex','para'];
 
 /* ---------- state ---------- */
-let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,ctrl:'pad',boss10:true,foeN:'mix',stars:0,guns:['tabanca'],gun:'tabanca',cars:['cip'],car:'cip'};
+let S={points:0,owned:[],active:null,started:false,wins:0,mode:'2d',map:'volkan',diff:'normal',real:false,nick:'',view:'fp',krPower:80,krHp:10000,ctrl:'pad',boss10:true,foeN:'mix',stars:0,guns:['tabanca'],gun:'tabanca',cars:['cip'],car:'cip'};
 const KEY='dino-arena-v1';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let B=null,tab='battle',T=null,P=null,EV=[];
@@ -654,8 +658,8 @@ const rew=d=>Math.round(reward(d)*DF().rw/10)*10;
 const roll=x=>Math.max(1,Math.round(x*(.8+Math.random()*.4)));
 const is3D=()=>S.mode==='3d'&&!!T;
 const arena=$('arena');
-const myPw=d=>d.id==='kiyamet'?S.krPower:d.atk;
-const mk=(d,key,bot,pw,sc)=>{const m=bot?Math.round(DF().m*(sc||1)*1000)/1000:1,hp=Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,sc:sc||1,pw:pw||d.atk,titan:0,tc:[0,0,0],cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
+const myPw=d=>d.id==='kiyamet'?S.krPower:d.atk,myHp=d=>d.id==='kiyamet'?(S.krHp||10000):0;
+const mk=(d,key,bot,pw,sc,hp0)=>{const m=bot?Math.round(DF().m*(sc||1)*1000)/1000:1,hp=hp0||Math.round(d.hp*m);return {d,key,hp,max:hp,atkM:m,sc:sc||1,pw:pw||d.atk,titan:0,tc:[0,0,0],cd:0,def:0,dodge:0,stun:0,reflect:0,bleed:null,rage:0}};
 function foePool(){const me=by[S.active],p=power(me);return DINOS.filter(d=>!d.secret&&d.id!==me.id).sort((a,b)=>Math.abs(power(a)-p)-Math.abs(power(b)-p))}
 
 function renderTop(){$('pts').textContent=fmt(S.points)}
@@ -678,7 +682,7 @@ function introLog(){const n=B.foes.length,r=fmt(rewAll());
 function newBattle(){
  hellOff();
  const me=by[S.active],n=foeCount(me),list=pickFoes(me,n),sc=groupScale(me,n);
- B={me:mk(me,'me',false,myPw(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false};
+ B={me:mk(me,'me',false,myPw(me),0,myHp(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false};
  B.log=introLog();
  build2D();$('result').hidden=true;arena.classList.remove('exploring');
  renderBattle();
@@ -1022,7 +1026,7 @@ function renderShop(){
  renderHShop();
  $('shopGrid').innerHTML=DINOS.filter(d=>d.price>0).sort((a,b)=>a.price-b.price).map(d=>{const own=S.owned.includes(d.id),can=S.points>=d.price;
   return cardHtml(d,`<div class="price">${fmt(d.price)} ${boneSvg}</div><button class="btn b-go" data-buy="${d.id}" ${own||!can?'disabled':''}>${own?'Bu sende var':can?'Satın al':`${fmt(d.price-S.points)} puan daha lazım`}</button>`)}).join('')
- +cardHtml(by.kiyamet,`<div class="sp" style="background:#4a0a04">Dinozorların kralı, lavdan doğan BOSS canavar. 10.000 canı var, gücünü 10 ile 10.000 arasında ayarlayabilirsin. Savaşa girince 10 dinozor birden ona saldırır. Canı azalınca ya da sen isteyince <b>Titan</b>'a dönüşür: kocaman olur, harita cehenneme döner, Meteor Yağmuru, Lav Tsunamisi ve Titan Kükremesi saldırıları açılır.</div><div class="price">Satılmaz</div><button class="btn b-go" disabled>${S.owned.includes('kiyamet')?'Bu sende var':'Kemikle alınamaz, sadece Admin Paneli ile açılır'}</button>`);
+ +cardHtml(by.kiyamet,`<div class="sp" style="background:#4a0a04">Dinozorların kralı, lavdan doğan BOSS canavar. Canını 100 ile 1.000.000, gücünü 10 ile 10.000 arasında ayarlayabilirsin. Savaşa girince 10 dinozor birden ona saldırır. Canı azalınca ya da sen isteyince <b>Titan</b>'a dönüşür: kocaman olur, harita cehenneme döner, Meteor Yağmuru, Lav Tsunamisi ve Titan Kükremesi saldırıları açılır.</div><div class="price">Satılmaz</div><button class="btn b-go" disabled>${S.owned.includes('kiyamet')?'Bu sende var':'Kemikle alınamaz, sadece Admin Paneli ile açılır'}</button>`);
 }
 function renderMine(){
  $('mineGrid').innerHTML=S.owned.map(id=>by[id]).filter(Boolean).map(d=>cardHtml(d,`<button class="btn b-go" data-use="${d.id}" ${S.active===d.id?'disabled':''}>${S.active===d.id?'Şu an savaşıyor':'Bununla savaş'}</button>`)).join('');
@@ -1080,7 +1084,16 @@ $('unlock').onclick=()=>{
 const k2t=v=>Math.round(Math.log(v/10)/Math.log(1000)*1000),t2k=t=>Math.round(10*Math.pow(1000,t/1000));
 function syncB10(){const on=S.boss10!==false;$('b10').setAttribute('aria-pressed',on);$('b10').textContent='10 dinozor: '+(on?'Açık':'Kapalı')}
 $('b10').onclick=()=>{S.boss10=S.boss10===false;save();syncB10();if(!$('settings').hidden)renderSet()};
-function syncKr(){syncB10();$('krR').value=k2t(S.krPower);$('krN').value=S.krPower;$('kr').hidden=S.active!=='kiyamet'}
+const h2t=v=>Math.round(Math.log(v/100)/Math.log(10000)*1000),t2h=t=>{const v=100*Math.pow(10000,t/1000);const p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
+function syncKr(){syncB10();$('krR').value=k2t(S.krPower);$('krN').value=S.krPower;$('khR').value=h2t(S.krHp||10000);$('khN').value=S.krHp||10000;$('kr').hidden=S.active!=='kiyamet'}
+function setKh(v){
+ v=Math.max(100,Math.min(1000000,Math.round(+v||10000)));S.krHp=v;save();syncKr();
+ const apply=f=>{if(!f||f.d.id!=='kiyamet'||B.over)return;f.hp=Math.max(1,Math.round(f.hp/f.max*v));f.max=v};
+ if(B&&!B.party)apply(B.me);
+ if(B&&B.party&&P&&P.role==='host'){apply(B.f.H);publish()}
+ if(P)P.r.presence({kh:v}).catch(()=>{});
+ if(B)renderBattle();
+}
 function setKr(v){
  v=Math.max(10,Math.min(10000,Math.round(+v||80)));S.krPower=v;save();syncKr();
  if(B&&!B.party&&B.me&&B.me.d.id==='kiyamet')B.me.pw=v;
@@ -1090,7 +1103,9 @@ function setKr(v){
 }
 $('krR').addEventListener('input',e=>setKr(t2k(+e.target.value)));
 $('krN').addEventListener('change',e=>setKr(e.target.value));
-$('kr').addEventListener('click',e=>{const b=e.target.closest('[data-kr]');if(b)setKr(+b.dataset.kr)});
+$('kr').addEventListener('click',e=>{const b=e.target.closest('[data-kr]');if(b)setKr(+b.dataset.kr);const h=e.target.closest('[data-kh]');if(h)setKh(+h.dataset.kh)});
+$('khR').addEventListener('input',e=>setKh(t2h(+e.target.value)));
+$('khN').addEventListener('change',e=>setKh(e.target.value));
 /* ---------- run ---------- */
 function toggleRun(){if(H2){H2.run=!H2.run;$('runBtn').setAttribute('aria-pressed',H2.run);$('runBtn').textContent=H2.run?'Turbo açık (Shift)':'Turbo (Shift)';return}if(!T)return;T.run=!T.run;$('runBtn').setAttribute('aria-pressed',T.run);$('runBtn').textContent=H?(T.run?'Turbo açık (Shift)':'Turbo (Shift)'):(T.run?'Koşuyor (Shift)':'Koş (Shift)')}
 $('runBtn').onclick=()=>toggleRun();
@@ -1209,7 +1224,7 @@ async function partyEnter(code,role){
  const room=wsRoom();
  let r;try{r=await room.join('dino-'+code.toLowerCase())}catch(e){$('pMsg0').textContent='Partiye bağlanılamadı. Biraz sonra tekrar dene.';return}
  P={r,code,role,myKey:role==='host'?'H':'G',kind:'dost',mode:S.mode==='3d'?'3d':'2d',prevMode:S.mode,n:0,seen:0,reqN:0,lastReq:0,match:0,visMatch:-1,friend:null,had:false,paid:-1,shown:-1,waiting:false,ph:'',fs:null,frPeer:null,askSeen:0,ansSeen:0,killSeen:0,lastBw:0,exSeen:0,ex:0,asking:null};
- r.presence({role,nick,dino:S.active,kp:S.krPower,cfg:role==='host'?cfg():null}).catch(()=>{});
+ r.presence({role,nick,dino:S.active,kp:S.krPower,kh:S.krHp||10000,cfg:role==='host'?cfg():null}).catch(()=>{});
  r.onPeers(onPartyPeers,()=>partyLost());
  $('pMain').hidden=true;$('pLobby').hidden=false;renderPartyLobby();
 }
@@ -1218,8 +1233,9 @@ function hostCfg(){if(P&&P.role==='host')P.r.presence({cfg:cfg()}).catch(()=>{})
 function onPartyPeers(ch){
  if(!P)return;
  const fr=ch.peers.find(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest')&&p.presence.role!==P.role)||null;
- if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null,kp:Math.max(10,Math.min(10000,Math.round(+pr.kp||80)))};
+ if(fr){const pr=fr.presence;P.had=true;P.friend={nick:String(pr.nick||'Arkadaşın').slice(0,12),dino:by[pr.dino]?pr.dino:null,kp:Math.max(10,Math.min(10000,Math.round(+pr.kp||80))),kh:Math.max(100,Math.min(1e6,Math.round(+pr.kh||10000)))};
   if(P.role==='host'&&B&&B.party&&!B.over&&B.f.G&&B.f.G.d.id==='kiyamet'&&B.f.G.pw!==P.friend.kp){B.f.G.pw=P.friend.kp;publish()}
+  if(P.role==='host'&&B&&B.party&&!B.over&&B.f.G&&B.f.G.d.id==='kiyamet'&&B.f.G.max!==P.friend.kh){const f=B.f.G;f.hp=Math.max(1,Math.round(f.hp/f.max*P.friend.kh));f.max=P.friend.kh;publish()}
   const num=o=>o&&typeof o==='object'?(+o.n||0):0;
   if(P.frPeer!==fr.peer){P.frPeer=fr.peer;P.askSeen=num(pr.ask);P.ansSeen=num(pr.ans);P.killSeen=num(pr.kill);P.lastBw=0;
    if(P.role==='guest'&&pr.st&&typeof pr.st==='object'&&pr.st.over)P.seen=Math.max(P.seen,+pr.st.n||0)}
@@ -1270,7 +1286,7 @@ function pickBoss(H,G){const avg=(power(H.d)+power(G.d))/2;const c=DINOS.filter(
 function hostStartMatch(kind,foeD,wid){
  if(!P||P.role!=='host'||!P.friend||!P.friend.dino)return;
  P.kind=kind;P.match++;EV=[];P.asking=null;P.tgt=0;
- const H=mk(by[S.active],'H',false,myPw(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0);
+ const H=mk(by[S.active],'H',false,myPw(by[S.active]),0,myHp(by[S.active])),G=mk(by[P.friend.dino],'G',false,P.friend.dino==='kiyamet'?P.friend.kp:0,0,P.friend.dino==='kiyamet'?Math.max(100,Math.min(1e6,+P.friend.kh||10000)):0);
  let F=[],boss=false;
  if(kind==='dost'){
   boss=(H.d.boss||G.d.boss)&&S.boss10!==false&&S.foeN!=='1';const n=S.foeN==='1'?1:boss?10:2,L=foeD?[foeD]:[];
@@ -1560,7 +1576,7 @@ function startFight(w,attacked){
  const me=by[S.active],P0=T.P;
  hideAsk();
  const n=foeCount(me),list=pickFoes(me,n,w.d),sc=groupScale(me,n);
- B={me:mk(me,'me',false,myPw(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false,wild:w};
+ B={me:mk(me,'me',false,myPw(me),0,myHp(me)),foes:list.map((d,i)=>mk(d,'foe'+i,true,0,sc)),t:0,busy:false,over:false,wild:w};
  B.log=(attacked?`${w.d.name} sana saldırdı! `:'')+(n>1?introLog():`${w.d.name} ile savaş başladı! Kazanırsan +${fmt(rewAll())} puan.`);
  w.busy=true;w.chase=null;T.keys.clear();T.near=null;$('near').hidden=true;
  if(attacked){P0.yaw=Math.atan2(w.g.position.z-P0.z,w.g.position.x-P0.x);banner('SALDIRI!')}
@@ -2558,7 +2574,7 @@ const GUIDE=[
  ['3D ve Titan',()=>`<div class="gsec">
   <div class="gcard"><h3>3D'de gezmek</h3><ul><li>Yürü: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ya da oklar (Ayarlar'dan joystick)</li><li>Koş: <kbd>Shift</kbd>, tekrar bas yürü</li><li>Bak: fareyle ya da parmakla sürükle</li><li>Gözünden / arkadan gör: <kbd>V</kbd></li><li>Yakındaki dinozorla savaş: <kbd>F</kbd></li></ul></div>
   <div class="gcard"><h3>Seni kovalayan dinozor</h3><p>Ekranda "seni kovalıyor" yazarsa ya koşarak kaç ya da dur ve savaş.</p></div>
-  <div class="gcard"><h3>Kıyamet Rex</h3><p>Admin Paneli'nden açılan gizli boss. Gücünü savaşta ayarlayabilirsin. Ona karşı 10 dinozor birden savaşır.</p></div>
+  <div class="gcard"><h3>Kıyamet Rex</h3><p>Admin Paneli'nden açılan gizli boss. Savaşta hem gücünü hem canını ayarlayabilirsin. Ona karşı 10 dinozor birden savaşır.</p></div>
   <div class="gcard"><h3>Titan</h3><p>Kıyamet Rex'in canı azalınca ya da <kbd>T</kbd>'ye basınca Titan olur. <kbd>1</kbd> Meteor Yağmuru, <kbd>2</kbd> Lav Tsunamisi, <kbd>3</kbd> Titan Kükremesi. Harita cehenneme döner!</p></div></div>`],
  ['İnsan Modu',()=>`<div class="gsec">
   <div class="gcard"><h3>2D mi 3D mi?</h3><p><b>İnsan Modu 3D</b>'de parkı arabanın arkasından görürsün. <b>İnsan Modu 2D</b>'de park yandan görünür: sağa sola sür, yayayken <kbd>▲</kbd> ya da <kbd>W</kbd> ile zıpla. Zıplayarak küçük dinozorların ısırığından kaçabilirsin!</p></div>
@@ -2579,7 +2595,7 @@ $('guideBtn').onclick=openGuide;$('openGuide').onclick=openGuide;$('guideClose')
 /* ---------- boot ---------- */
 function start(data){
  if(data&&data.S)S=Object.assign(S,data.S);else{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.started)S=Object.assign(S,v)}catch(e){}}
- if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';if(S.view!=='tp')S.view='fp';viewLabel();if(S.ctrl!=='joy')S.ctrl='pad';applyCtrl();if(!Array.isArray(S.guns))S.guns=['tabanca'];if(!Array.isArray(S.cars))S.cars=['cip'];S.stars=Math.max(0,+S.stars||0);if(!S.guns.includes(S.gun))S.gun='tabanca';if(!S.cars.includes(S.car))S.car='cip';S.krPower=Math.max(10,Math.min(10000,Math.round(+S.krPower||80)));syncKr();
+ if(!S.mode)S.mode='2d';if(!MAPS[S.map])S.map='volkan';if(!DIFF[S.diff])S.diff='normal';if(S.view!=='tp')S.view='fp';S.krHp=Math.max(100,Math.min(1e6,Math.round(+S.krHp||10000)));viewLabel();if(S.ctrl!=='joy')S.ctrl='pad';applyCtrl();if(!Array.isArray(S.guns))S.guns=['tabanca'];if(!Array.isArray(S.cars))S.cars=['cip'];S.stars=Math.max(0,+S.stars||0);if(!S.guns.includes(S.gun))S.gun='tabanca';if(!S.cars.includes(S.car))S.car='cip';S.krPower=Math.max(10,Math.min(10000,Math.round(+S.krPower||80)));syncKr();
  renderTop();renderMaps();renderOpts();renderBg();
  if(S.started&&by[S.active]&&S.mode!=='3d')newBattle();else renderBattle();
  $('lobby').hidden=false;
